@@ -1,0 +1,8 @@
+{
+ "name": "patchmean16",
+ "n": 5000,
+ "psnr": 18.447639031982423,
+ "l1_255": 21.3033539686203,
+ "rfid": 280.523247462052,
+ "rfid_protocol": "FID-InceptionV3 pool3 2048d, resize299, [0,1]->[-1,1], uint8"
+}
