@@ -1,0 +1,27 @@
+{
+ "ckpt": "/root/autodl-tmp/v20_224/s5fsq1/ckpt_best.pt",
+ "tag": "s5fsq1_527bit_1step",
+ "n_images": 5000,
+ "K": 32,
+ "zs_dim": 1248,
+ "recurrent": true,
+ "T": 1,
+ "cum_z_s": [
+  32
+ ],
+ "img_size": 224,
+ "patch": 16,
+ "rfid_protocol": "FID-InceptionV3 pool3 2048d, resize299, [0,1]->[-1,1], uint8-quantized in-memory (pytorch-fid equivalent)",
+ "vae_roundtrip": false,
+ "teacher_vae": null,
+ "per_step": {
+  "1": {
+   "step": 1,
+   "cum_z_s": 32,
+   "values": 39936,
+   "psnr": 18.826408493041992,
+   "l1_255": 20.12470415210724,
+   "rfid": 179.5467040775145
+  }
+ }
+}
