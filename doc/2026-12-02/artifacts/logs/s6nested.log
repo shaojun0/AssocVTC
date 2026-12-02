@@ -1,0 +1,341 @@
+W1202 09:51:27.894000 17633 torch/distributed/run.py:851] 
+W1202 09:51:27.894000 17633 torch/distributed/run.py:851] *****************************************
+W1202 09:51:27.894000 17633 torch/distributed/run.py:851] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1202 09:51:27.894000 17633 torch/distributed/run.py:851] *****************************************
+[sdpa] backend=math
+[sdpa] backend=math
+[ddp] rank=0/4 local_rank=0 backend=mccl device=cuda:0
+[sdpa] backend=math
+[sdpa] backend=math
+[ddp] rank=3/4 local_rank=3 backend=mccl device=cuda:3
+[ddp] rank=1/4 local_rank=1 backend=mccl device=cuda:1
+[ddp] rank=2/4 local_rank=2 backend=mccl device=cuda:2
+[init_from] /root/autodl-tmp/v20_224/s2/ckpt_best.pt → missing=['fsq.down.weight', 'fsq.down.bias', 'fsq.up.weight', 'fsq_cls_mod.down.weight', 'fsq_cls_mod.down.bias', 'fsq_cls_mod.up.weight'] unexpected=[]
+[decode] recurrent=True parallel=False dec_attn=std → RecurrentOutputQueryDecoder T=8 steps=[1, 2, 3, 4, 5, 6, 7, 8]
+[cfg] N=196 K=32 enc=1248x13 dec=1440x7 enc_attn=std → StandardAttentionEncoder zs_dim=0 (39936 个值/图)
+[fsq] levels=[8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5] 码数=281,474,980,608,641,907,989,410,076,530,057,412,608 bit/token=127.726 bit/图=4103.2 (z_cls 量化=True; 无码本/无 commitment loss; 对比 CE 臂 196x14=2744 bit/图)
+[fsq-nested] groups=8 组大小=6维 每步新增码数=32 每步信息=510.9 bit 末步总码数=257 末步信息=4103.2 bit (8 步 × 32 码; z_cls 单组 16.0 bit 常驻)
+[alit] loss_weights=(平权) dh_mode=0 dh_quantile=0.5 sample_grad_iters=0 refiner=off (layers=0 dim=256 grow=16 steps=T)
+[loss] recon_loss=l1 (l1=逐像素 L1, l2=MSE；监控 recon 恒为 L1)
+[params] {'encoder': 244564374, 'decoder': 237113824, 'refiner': 0, 'enc_fc': 0, 'zs_dim': 0, 'values_per_image': 39936, 'fsq': True, 'fsq_levels': [8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5, 8, 8, 8, 5, 5, 5], 'fsq_bits_per_token': 127.726, 'fsq_bits_per_image': 4103.21, 'fsq_groups': 8, 'fsq_codes_per_image': 257, 'total': 481678198, 'enc_M': 244.564, 'dec_M': 237.114, 'refiner_M': 0.0, 'total_M': 481.678, 'enc_dec_ratio': 0.9695}
+[accum] 等效批量 64 = micro 8 × 2 累积, 优化步数不变（val 每批 8 × 批数×2 保持同样张数）
+[ddp] 等效批量 64 = 每卡 micro 8 × 每卡 accum 2 × 4 卡（与单卡 micro 32 × accum 2 等价, 优化步数不变）
+[ddp] rank=3 sampler num_samples=30423 loader_batches=3802 micro=8 accum=2 ⇒ steps/epoch=1901 == 单卡参考 1901 ✓
+[ddp] rank=2 sampler num_samples=30423 loader_batches=3802 micro=8 accum=2 ⇒ steps/epoch=1901 == 单卡参考 1901 ✓
+[ddp] rank=1 sampler num_samples=30423 loader_batches=3802 micro=8 accum=2 ⇒ steps/epoch=1901 == 单卡参考 1901 ✓
+[data] train=121689 val=5000 steps/epoch=1901 total_steps=5703 warmup=456
+[ddp] rank=0 sampler num_samples=30423 loader_batches=3802 micro=8 accum=2 ⇒ steps/epoch=1901 == 单卡参考 1901 ✓
+/root/AssocVTC_tok448/model_v2_linattn.py:401: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  out = F.scaled_dot_product_attention(q, k, v)        # softmax(QKᵀ/√d)V
+/root/AssocVTC_tok448/model_v2_linattn.py:401: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  out = F.scaled_dot_product_attention(q, k, v)        # softmax(QKᵀ/√d)V
+/root/AssocVTC_tok448/model_v2_linattn.py:401: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  out = F.scaled_dot_product_attention(q, k, v)        # softmax(QKᵀ/√d)V
+/root/AssocVTC_tok448/model_v2_linattn.py:401: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  out = F.scaled_dot_product_attention(q, k, v)        # softmax(QKᵀ/√d)V
+/usr/local/lib/python3.10/dist-packages/torch/nn/functional.py:6682: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  attn_output = scaled_dot_product_attention(
+/usr/local/lib/python3.10/dist-packages/torch/nn/functional.py:6682: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  attn_output = scaled_dot_product_attention(
+/usr/local/lib/python3.10/dist-packages/torch/nn/functional.py:6682: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  attn_output = scaled_dot_product_attention(
+/usr/local/lib/python3.10/dist-packages/torch/nn/functional.py:6682: UserWarning: Flash attention has been runtime disabled. (Triggered internally at /data/gh/git/torch_musa/build/generated_cuda_compatible/include/ATen/native/transformers/sdp_utils_cpp.h:541.)
+  attn_output = scaled_dot_product_attention(
+[rank1]:[W1202 09:51:57.686883996 reducer.cpp:1502] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank3]:[W1202 09:51:57.866560342 reducer.cpp:1502] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank0]:[W1202 09:51:57.054426836 reducer.cpp:1502] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank2]:[W1202 09:51:57.080862638 reducer.cpp:1502] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[   0.22m] step 1/5703 ep1 loss=1.1702 recon=1.1319 lr=4.39e-07 gn=4.04 skip=0 5img/s vram=16.2G eta=21.03h
+[   0.25m] step 2/5703 ep1 loss=1.1759 recon=1.1303 lr=8.77e-07 gn=4.29 skip=0 8img/s vram=20.1G eta=12.10h
+[   0.29m] step 3/5703 ep1 loss=1.0671 recon=1.0247 lr=1.32e-06 gn=4.27 skip=0 11img/s vram=20.1G eta=9.13h
+[   0.86m] step 20/5703 ep1 loss=0.8819 recon=0.8541 lr=8.77e-06 gn=2.06 skip=0 25img/s vram=20.1G eta=4.09h
+[   1.54m] step 40/5703 ep1 loss=0.6689 recon=0.6516 lr=1.75e-05 gn=1.86 skip=0 28img/s vram=20.1G eta=3.63h
+[   2.22m] step 60/5703 ep1 loss=0.5447 recon=0.5179 lr=2.63e-05 gn=1.61 skip=0 29img/s vram=20.1G eta=3.47h
+[   2.89m] step 80/5703 ep1 loss=0.5139 recon=0.4866 lr=3.51e-05 gn=2.33 skip=0 29img/s vram=20.1G eta=3.39h
+[   3.57m] step 100/5703 ep1 loss=0.4705 recon=0.4468 lr=4.39e-05 gn=2.32 skip=0 30img/s vram=20.1G eta=3.34h
+[   4.25m] step 120/5703 ep1 loss=0.4512 recon=0.4258 lr=5.26e-05 gn=3.10 skip=0 30img/s vram=20.1G eta=3.30h
+[   4.93m] step 140/5703 ep1 loss=0.4169 recon=0.3906 lr=6.14e-05 gn=3.08 skip=0 30img/s vram=20.1G eta=3.26h
+[   5.60m] step 160/5703 ep1 loss=0.4276 recon=0.3969 lr=7.02e-05 gn=2.75 skip=0 30img/s vram=20.1G eta=3.24h
+[   6.28m] step 180/5703 ep1 loss=0.3956 recon=0.3619 lr=7.89e-05 gn=4.49 skip=0 31img/s vram=20.1G eta=3.21h
+[   6.96m] step 200/5703 ep1 loss=0.4068 recon=0.3726 lr=8.77e-05 gn=2.17 skip=0 31img/s vram=20.1G eta=3.19h
+[   7.64m] step 220/5703 ep1 loss=0.4035 recon=0.3651 lr=9.65e-05 gn=2.72 skip=0 31img/s vram=20.1G eta=3.17h
+[   8.32m] step 240/5703 ep1 loss=0.4005 recon=0.3548 lr=1.05e-04 gn=3.49 skip=0 31img/s vram=20.1G eta=3.15h
+[   8.99m] step 260/5703 ep1 loss=0.3695 recon=0.3252 lr=1.14e-04 gn=4.99 skip=0 31img/s vram=20.1G eta=3.14h
+[   9.67m] step 280/5703 ep1 loss=0.3289 recon=0.2864 lr=1.23e-04 gn=5.73 skip=0 31img/s vram=20.1G eta=3.12h
+[  10.38m] step 300/5703 ep1 loss=0.3466 recon=0.3056 lr=1.32e-04 gn=2.62 skip=0 31img/s vram=20.1G eta=3.12h
+[  11.06m] step 320/5703 ep1 loss=0.3300 recon=0.2885 lr=1.40e-04 gn=2.58 skip=0 31img/s vram=20.1G eta=3.10h
+[  11.74m] step 340/5703 ep1 loss=0.3650 recon=0.3113 lr=1.49e-04 gn=3.38 skip=0 31img/s vram=20.1G eta=3.09h
+[  12.42m] step 360/5703 ep1 loss=0.3456 recon=0.2951 lr=1.58e-04 gn=3.70 skip=0 31img/s vram=20.1G eta=3.07h
+[  13.09m] step 380/5703 ep1 loss=0.3822 recon=0.3313 lr=1.67e-04 gn=3.97 skip=0 31img/s vram=20.1G eta=3.06h
+[  13.77m] step 400/5703 ep1 loss=0.3615 recon=0.3111 lr=1.75e-04 gn=2.00 skip=0 31img/s vram=20.1G eta=3.04h
+[  14.45m] step 420/5703 ep1 loss=0.3798 recon=0.3185 lr=1.84e-04 gn=2.42 skip=0 31img/s vram=20.1G eta=3.03h
+[  15.13m] step 440/5703 ep1 loss=0.3596 recon=0.3118 lr=1.93e-04 gn=2.94 skip=0 31img/s vram=20.1G eta=3.02h
+[  15.81m] step 460/5703 ep1 loss=0.3479 recon=0.2939 lr=2.00e-04 gn=4.00 skip=0 31img/s vram=20.1G eta=3.00h
+[  16.48m] step 480/5703 ep1 loss=0.3550 recon=0.3053 lr=2.00e-04 gn=4.07 skip=0 31img/s vram=20.1G eta=2.99h
+[  17.16m] step 500/5703 ep1 loss=0.3263 recon=0.2758 lr=2.00e-04 gn=3.87 skip=0 31img/s vram=20.1G eta=2.98h
+[  17.84m] step 520/5703 ep1 loss=0.3244 recon=0.2754 lr=2.00e-04 gn=3.44 skip=0 31img/s vram=20.1G eta=2.96h
+[  18.52m] step 540/5703 ep1 loss=0.3808 recon=0.3318 lr=2.00e-04 gn=2.61 skip=0 31img/s vram=20.1G eta=2.95h
+[  19.19m] step 560/5703 ep1 loss=0.3631 recon=0.3058 lr=2.00e-04 gn=2.34 skip=0 31img/s vram=20.1G eta=2.94h
+[  19.87m] step 580/5703 ep1 loss=0.3439 recon=0.2982 lr=2.00e-04 gn=1.78 skip=0 31img/s vram=20.1G eta=2.93h
+[  20.61m] step 600/5703 ep1 loss=0.2986 recon=0.2508 lr=2.00e-04 gn=2.23 skip=0 31img/s vram=20.1G eta=2.92h
+[  21.29m] step 620/5703 ep1 loss=0.3472 recon=0.2984 lr=2.00e-04 gn=2.56 skip=0 31img/s vram=20.1G eta=2.91h
+[  21.96m] step 640/5703 ep1 loss=0.3202 recon=0.2786 lr=1.99e-04 gn=2.29 skip=0 31img/s vram=20.1G eta=2.90h
+[  22.64m] step 660/5703 ep1 loss=0.3258 recon=0.2768 lr=1.99e-04 gn=2.33 skip=0 31img/s vram=20.1G eta=2.88h
+[  23.32m] step 680/5703 ep1 loss=0.2790 recon=0.2398 lr=1.99e-04 gn=2.68 skip=0 31img/s vram=20.1G eta=2.87h
+[  24.00m] step 700/5703 ep1 loss=0.3093 recon=0.2628 lr=1.99e-04 gn=3.06 skip=0 31img/s vram=20.1G eta=2.86h
+[  24.67m] step 720/5703 ep1 loss=0.3098 recon=0.2648 lr=1.99e-04 gn=2.63 skip=0 31img/s vram=20.1G eta=2.85h
+[  25.35m] step 740/5703 ep1 loss=0.2805 recon=0.2376 lr=1.99e-04 gn=3.82 skip=0 31img/s vram=20.1G eta=2.83h
+[  26.03m] step 760/5703 ep1 loss=0.3360 recon=0.2906 lr=1.98e-04 gn=2.80 skip=0 31img/s vram=20.1G eta=2.82h
+[  26.71m] step 780/5703 ep1 loss=0.3761 recon=0.3322 lr=1.98e-04 gn=3.29 skip=0 31img/s vram=20.1G eta=2.81h
+[  27.38m] step 800/5703 ep1 loss=0.2981 recon=0.2509 lr=1.98e-04 gn=3.09 skip=0 31img/s vram=20.1G eta=2.80h
+[  28.06m] step 820/5703 ep1 loss=0.3092 recon=0.2626 lr=1.98e-04 gn=2.53 skip=0 31img/s vram=20.1G eta=2.79h
+[  28.74m] step 840/5703 ep1 loss=0.3568 recon=0.3136 lr=1.97e-04 gn=3.18 skip=0 31img/s vram=20.1G eta=2.77h
+[  29.42m] step 860/5703 ep1 loss=0.3287 recon=0.2806 lr=1.97e-04 gn=1.99 skip=0 31img/s vram=20.1G eta=2.76h
+[  30.09m] step 880/5703 ep1 loss=0.3037 recon=0.2618 lr=1.97e-04 gn=2.70 skip=0 31img/s vram=20.1G eta=2.75h
+[  30.83m] step 900/5703 ep1 loss=0.3448 recon=0.2868 lr=1.97e-04 gn=4.42 skip=0 31img/s vram=20.1G eta=2.74h
+[  31.51m] step 920/5703 ep1 loss=0.2829 recon=0.2415 lr=1.96e-04 gn=3.18 skip=0 31img/s vram=20.1G eta=2.73h
+[  32.18m] step 940/5703 ep1 loss=0.3131 recon=0.2666 lr=1.96e-04 gn=1.83 skip=0 31img/s vram=20.1G eta=2.72h
+[  32.86m] step 960/5703 ep1 loss=0.3136 recon=0.2698 lr=1.96e-04 gn=2.19 skip=0 31img/s vram=20.1G eta=2.71h
+[  33.54m] step 980/5703 ep1 loss=0.3005 recon=0.2611 lr=1.95e-04 gn=3.97 skip=0 31img/s vram=20.1G eta=2.69h
+[  34.22m] step 1000/5703 ep1 loss=0.3435 recon=0.2941 lr=1.95e-04 gn=2.34 skip=0 31img/s vram=20.1G eta=2.68h
+[  34.90m] step 1020/5703 ep1 loss=0.3306 recon=0.2812 lr=1.94e-04 gn=3.46 skip=0 31img/s vram=20.1G eta=2.67h
+[  35.57m] step 1040/5703 ep1 loss=0.3382 recon=0.2868 lr=1.94e-04 gn=3.29 skip=0 31img/s vram=20.1G eta=2.66h
+[  36.25m] step 1060/5703 ep1 loss=0.3079 recon=0.2612 lr=1.94e-04 gn=2.99 skip=0 31img/s vram=20.1G eta=2.65h
+[  36.93m] step 1080/5703 ep1 loss=0.2761 recon=0.2382 lr=1.93e-04 gn=3.28 skip=0 31img/s vram=20.1G eta=2.63h
+[  37.61m] step 1100/5703 ep1 loss=0.3236 recon=0.2783 lr=1.93e-04 gn=2.06 skip=0 31img/s vram=20.1G eta=2.62h
+[  38.28m] step 1120/5703 ep1 loss=0.3862 recon=0.3345 lr=1.92e-04 gn=2.15 skip=0 31img/s vram=20.1G eta=2.61h
+[  38.96m] step 1140/5703 ep1 loss=0.3202 recon=0.2775 lr=1.92e-04 gn=2.53 skip=0 31img/s vram=20.1G eta=2.60h
+[  39.64m] step 1160/5703 ep1 loss=0.2621 recon=0.2137 lr=1.91e-04 gn=3.29 skip=0 31img/s vram=20.1G eta=2.59h
+[  40.32m] step 1180/5703 ep1 loss=0.3264 recon=0.2819 lr=1.91e-04 gn=3.36 skip=0 31img/s vram=20.1G eta=2.58h
+[  41.04m] step 1200/5703 ep1 loss=0.3403 recon=0.2989 lr=1.90e-04 gn=1.58 skip=0 31img/s vram=20.1G eta=2.57h
+[  41.71m] step 1220/5703 ep1 loss=0.2918 recon=0.2515 lr=1.90e-04 gn=2.72 skip=0 31img/s vram=20.1G eta=2.55h
+[  42.39m] step 1240/5703 ep1 loss=0.2850 recon=0.2409 lr=1.89e-04 gn=2.47 skip=0 31img/s vram=20.1G eta=2.54h
+[  43.07m] step 1260/5703 ep1 loss=0.3340 recon=0.2890 lr=1.89e-04 gn=4.08 skip=0 31img/s vram=20.1G eta=2.53h
+[  43.75m] step 1280/5703 ep1 loss=0.3177 recon=0.2691 lr=1.88e-04 gn=1.97 skip=0 31img/s vram=20.1G eta=2.52h
+[  44.42m] step 1300/5703 ep1 loss=0.2646 recon=0.2246 lr=1.88e-04 gn=2.08 skip=0 31img/s vram=20.1G eta=2.51h
+[  45.10m] step 1320/5703 ep1 loss=0.3226 recon=0.2742 lr=1.87e-04 gn=4.09 skip=0 31img/s vram=20.1G eta=2.50h
+[  45.78m] step 1340/5703 ep1 loss=0.3016 recon=0.2565 lr=1.86e-04 gn=4.42 skip=0 31img/s vram=20.1G eta=2.48h
+[  46.46m] step 1360/5703 ep1 loss=0.2787 recon=0.2360 lr=1.86e-04 gn=2.33 skip=0 31img/s vram=20.1G eta=2.47h
+[  47.14m] step 1380/5703 ep1 loss=0.3657 recon=0.3230 lr=1.85e-04 gn=4.41 skip=0 31img/s vram=20.1G eta=2.46h
+[  47.81m] step 1400/5703 ep1 loss=0.2957 recon=0.2514 lr=1.85e-04 gn=1.64 skip=0 31img/s vram=20.1G eta=2.45h
+[  48.49m] step 1420/5703 ep1 loss=0.3064 recon=0.2607 lr=1.84e-04 gn=0.95 skip=0 31img/s vram=20.1G eta=2.44h
+[  49.17m] step 1440/5703 ep1 loss=0.3031 recon=0.2608 lr=1.83e-04 gn=3.58 skip=0 31img/s vram=20.1G eta=2.43h
+[  49.85m] step 1460/5703 ep1 loss=0.2823 recon=0.2424 lr=1.83e-04 gn=1.74 skip=0 31img/s vram=20.1G eta=2.41h
+[  50.52m] step 1480/5703 ep1 loss=0.2731 recon=0.2288 lr=1.82e-04 gn=1.90 skip=0 31img/s vram=20.1G eta=2.40h
+[  51.27m] step 1500/5703 ep1 loss=0.3413 recon=0.2915 lr=1.81e-04 gn=4.65 skip=0 31img/s vram=20.1G eta=2.39h
+[  51.95m] step 1520/5703 ep1 loss=0.3211 recon=0.2726 lr=1.81e-04 gn=3.54 skip=0 31img/s vram=20.1G eta=2.38h
+[  52.63m] step 1540/5703 ep1 loss=0.3382 recon=0.2897 lr=1.80e-04 gn=1.54 skip=0 31img/s vram=20.1G eta=2.37h
+[  53.30m] step 1560/5703 ep1 loss=0.3159 recon=0.2727 lr=1.79e-04 gn=3.99 skip=0 31img/s vram=20.1G eta=2.36h
+[  53.98m] step 1580/5703 ep1 loss=0.2682 recon=0.2271 lr=1.78e-04 gn=2.28 skip=0 31img/s vram=20.1G eta=2.35h
+[  54.66m] step 1600/5703 ep1 loss=0.3136 recon=0.2678 lr=1.78e-04 gn=3.77 skip=0 31img/s vram=20.1G eta=2.34h
+[  55.34m] step 1620/5703 ep1 loss=0.3003 recon=0.2637 lr=1.77e-04 gn=2.94 skip=0 31img/s vram=20.1G eta=2.32h
+[  56.02m] step 1640/5703 ep1 loss=0.2758 recon=0.2393 lr=1.76e-04 gn=4.85 skip=0 31img/s vram=20.1G eta=2.31h
+[  56.69m] step 1660/5703 ep1 loss=0.3085 recon=0.2594 lr=1.75e-04 gn=2.58 skip=0 31img/s vram=20.1G eta=2.30h
+[  57.37m] step 1680/5703 ep1 loss=0.2730 recon=0.2330 lr=1.74e-04 gn=4.20 skip=0 31img/s vram=20.1G eta=2.29h
+[  58.05m] step 1700/5703 ep1 loss=0.3344 recon=0.2921 lr=1.74e-04 gn=2.70 skip=0 31img/s vram=20.1G eta=2.28h
+[  58.73m] step 1720/5703 ep1 loss=0.2731 recon=0.2351 lr=1.73e-04 gn=3.57 skip=0 31img/s vram=20.1G eta=2.27h
+[  59.40m] step 1740/5703 ep1 loss=0.3083 recon=0.2640 lr=1.72e-04 gn=2.58 skip=0 31img/s vram=20.1G eta=2.25h
+[  60.08m] step 1760/5703 ep1 loss=0.3016 recon=0.2616 lr=1.71e-04 gn=4.10 skip=0 31img/s vram=20.1G eta=2.24h
+[  60.76m] step 1780/5703 ep1 loss=0.3466 recon=0.2950 lr=1.70e-04 gn=2.98 skip=0 31img/s vram=20.1G eta=2.23h
+[  61.51m] step 1800/5703 ep1 loss=0.3005 recon=0.2572 lr=1.70e-04 gn=2.77 skip=0 31img/s vram=20.1G eta=2.22h
+[  62.18m] step 1820/5703 ep1 loss=0.3364 recon=0.2920 lr=1.69e-04 gn=2.16 skip=0 31img/s vram=20.1G eta=2.21h
+[  62.86m] step 1840/5703 ep1 loss=0.2939 recon=0.2511 lr=1.68e-04 gn=2.05 skip=0 31img/s vram=20.1G eta=2.20h
+[  63.54m] step 1860/5703 ep1 loss=0.2805 recon=0.2382 lr=1.67e-04 gn=6.15 skip=0 31img/s vram=20.1G eta=2.19h
+[  64.22m] step 1880/5703 ep1 loss=0.2736 recon=0.2315 lr=1.66e-04 gn=1.91 skip=0 31img/s vram=20.1G eta=2.18h
+[  64.89m] step 1900/5703 ep1 loss=0.2876 recon=0.2417 lr=1.65e-04 gn=1.68 skip=0 31img/s vram=20.1G eta=2.16h
+/usr/local/lib/python3.10/dist-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  return func(*args, **kwargs)
+[val] ep1 step1901 l1=0.2527 psnr=21.65dB ssim=0.5548 (mean基线 11.81dB, patchDC基线 18.45dB)
+[  87.22m] step 1920/5703 ep2 loss=0.3155 recon=0.2726 lr=1.64e-04 gn=2.61 skip=0 23img/s vram=20.1G eta=2.86h
+[  87.90m] step 1940/5703 ep2 loss=0.2506 recon=0.2115 lr=1.63e-04 gn=3.95 skip=0 24img/s vram=20.1G eta=2.84h
+[  88.58m] step 1960/5703 ep2 loss=0.2897 recon=0.2513 lr=1.62e-04 gn=3.59 skip=0 24img/s vram=20.1G eta=2.82h
+[  89.26m] step 1980/5703 ep2 loss=0.3455 recon=0.3074 lr=1.61e-04 gn=3.14 skip=0 24img/s vram=20.1G eta=2.80h
+[  89.93m] step 2000/5703 ep2 loss=0.3027 recon=0.2576 lr=1.60e-04 gn=2.64 skip=0 24img/s vram=20.1G eta=2.78h
+[  90.61m] step 2020/5703 ep2 loss=0.3037 recon=0.2541 lr=1.60e-04 gn=2.46 skip=0 24img/s vram=20.1G eta=2.75h
+[  91.29m] step 2040/5703 ep2 loss=0.2726 recon=0.2279 lr=1.59e-04 gn=3.29 skip=0 24img/s vram=20.1G eta=2.73h
+[  91.97m] step 2060/5703 ep2 loss=0.2683 recon=0.2328 lr=1.58e-04 gn=2.59 skip=0 24img/s vram=20.1G eta=2.71h
+[  92.64m] step 2080/5703 ep2 loss=0.3019 recon=0.2569 lr=1.57e-04 gn=4.48 skip=0 24img/s vram=20.1G eta=2.69h
+[  93.37m] step 2100/5703 ep2 loss=0.3349 recon=0.2882 lr=1.56e-04 gn=3.51 skip=0 24img/s vram=20.1G eta=2.67h
+[  94.05m] step 2120/5703 ep2 loss=0.3291 recon=0.2845 lr=1.55e-04 gn=3.25 skip=0 24img/s vram=20.1G eta=2.65h
+[  94.72m] step 2140/5703 ep2 loss=0.2829 recon=0.2384 lr=1.54e-04 gn=3.64 skip=0 24img/s vram=20.1G eta=2.63h
+[  95.40m] step 2160/5703 ep2 loss=0.3382 recon=0.2929 lr=1.53e-04 gn=1.95 skip=0 24img/s vram=20.1G eta=2.61h
+[  96.08m] step 2180/5703 ep2 loss=0.3080 recon=0.2638 lr=1.52e-04 gn=3.14 skip=0 24img/s vram=20.1G eta=2.59h
+[  96.76m] step 2200/5703 ep2 loss=0.2956 recon=0.2527 lr=1.51e-04 gn=1.71 skip=0 24img/s vram=20.1G eta=2.57h
+[  97.44m] step 2220/5703 ep2 loss=0.2563 recon=0.2194 lr=1.50e-04 gn=3.04 skip=0 24img/s vram=20.1G eta=2.55h
+[  98.11m] step 2240/5703 ep2 loss=0.2720 recon=0.2321 lr=1.48e-04 gn=5.11 skip=0 24img/s vram=20.1G eta=2.53h
+[  98.79m] step 2260/5703 ep2 loss=0.3556 recon=0.3070 lr=1.47e-04 gn=3.09 skip=0 24img/s vram=20.1G eta=2.51h
+[  99.47m] step 2280/5703 ep2 loss=0.2586 recon=0.2187 lr=1.46e-04 gn=3.65 skip=0 24img/s vram=20.1G eta=2.49h
+[ 100.15m] step 2300/5703 ep2 loss=0.2685 recon=0.2281 lr=1.45e-04 gn=2.52 skip=0 24img/s vram=20.1G eta=2.47h
+[ 100.82m] step 2320/5703 ep2 loss=0.3046 recon=0.2609 lr=1.44e-04 gn=4.82 skip=0 25img/s vram=20.1G eta=2.45h
+[ 101.50m] step 2340/5703 ep2 loss=0.2925 recon=0.2465 lr=1.43e-04 gn=3.29 skip=0 25img/s vram=20.1G eta=2.43h
+[ 102.18m] step 2360/5703 ep2 loss=0.3254 recon=0.2823 lr=1.42e-04 gn=4.58 skip=0 25img/s vram=20.1G eta=2.41h
+[ 102.86m] step 2380/5703 ep2 loss=0.3606 recon=0.3161 lr=1.41e-04 gn=4.67 skip=0 25img/s vram=20.1G eta=2.39h
+[ 103.61m] step 2400/5703 ep2 loss=0.3005 recon=0.2586 lr=1.40e-04 gn=6.62 skip=0 25img/s vram=20.1G eta=2.38h
+[ 104.29m] step 2420/5703 ep2 loss=0.2938 recon=0.2501 lr=1.39e-04 gn=1.46 skip=0 25img/s vram=20.1G eta=2.36h
+[ 104.97m] step 2440/5703 ep2 loss=0.3015 recon=0.2604 lr=1.38e-04 gn=1.25 skip=0 25img/s vram=20.1G eta=2.34h
+[ 105.64m] step 2460/5703 ep2 loss=0.3146 recon=0.2738 lr=1.37e-04 gn=1.65 skip=0 25img/s vram=20.1G eta=2.32h
+[ 106.32m] step 2480/5703 ep2 loss=0.2919 recon=0.2498 lr=1.36e-04 gn=2.14 skip=0 25img/s vram=20.1G eta=2.30h
+[ 107.00m] step 2500/5703 ep2 loss=0.3104 recon=0.2637 lr=1.34e-04 gn=2.87 skip=0 25img/s vram=20.1G eta=2.28h
+[ 107.68m] step 2520/5703 ep2 loss=0.2980 recon=0.2596 lr=1.33e-04 gn=2.26 skip=0 25img/s vram=20.1G eta=2.27h
+[ 108.36m] step 2540/5703 ep2 loss=0.2877 recon=0.2459 lr=1.32e-04 gn=1.58 skip=0 25img/s vram=20.1G eta=2.25h
+[ 109.04m] step 2560/5703 ep2 loss=0.3284 recon=0.2841 lr=1.31e-04 gn=5.36 skip=0 25img/s vram=20.1G eta=2.23h
+[ 109.71m] step 2580/5703 ep2 loss=0.2494 recon=0.2131 lr=1.30e-04 gn=5.63 skip=0 25img/s vram=20.1G eta=2.21h
+[ 110.39m] step 2600/5703 ep2 loss=0.3276 recon=0.2836 lr=1.29e-04 gn=1.82 skip=0 25img/s vram=20.1G eta=2.20h
+[ 111.07m] step 2620/5703 ep2 loss=0.2558 recon=0.2171 lr=1.28e-04 gn=2.16 skip=0 25img/s vram=20.1G eta=2.18h
+[ 111.75m] step 2640/5703 ep2 loss=0.2903 recon=0.2468 lr=1.26e-04 gn=4.32 skip=0 25img/s vram=20.1G eta=2.16h
+[ 112.43m] step 2660/5703 ep2 loss=0.2639 recon=0.2214 lr=1.25e-04 gn=0.85 skip=0 25img/s vram=20.1G eta=2.14h
+[ 113.10m] step 2680/5703 ep2 loss=0.3074 recon=0.2662 lr=1.24e-04 gn=2.22 skip=0 25img/s vram=20.1G eta=2.13h
+[ 113.86m] step 2700/5703 ep2 loss=0.2297 recon=0.1946 lr=1.23e-04 gn=1.78 skip=0 25img/s vram=20.1G eta=2.11h
+[ 114.54m] step 2720/5703 ep2 loss=0.2876 recon=0.2500 lr=1.22e-04 gn=2.57 skip=0 25img/s vram=20.1G eta=2.09h
+[ 115.21m] step 2740/5703 ep2 loss=0.2542 recon=0.2145 lr=1.21e-04 gn=0.97 skip=0 25img/s vram=20.1G eta=2.08h
+[ 115.89m] step 2760/5703 ep2 loss=0.2978 recon=0.2597 lr=1.19e-04 gn=3.41 skip=0 25img/s vram=20.1G eta=2.06h
+[ 116.57m] step 2780/5703 ep2 loss=0.3039 recon=0.2615 lr=1.18e-04 gn=2.80 skip=0 25img/s vram=20.1G eta=2.04h
+[ 117.25m] step 2800/5703 ep2 loss=0.2513 recon=0.2156 lr=1.17e-04 gn=2.72 skip=0 25img/s vram=20.1G eta=2.03h
+[ 117.93m] step 2820/5703 ep2 loss=0.2917 recon=0.2554 lr=1.16e-04 gn=2.51 skip=0 26img/s vram=20.1G eta=2.01h
+[ 118.60m] step 2840/5703 ep2 loss=0.2723 recon=0.2307 lr=1.15e-04 gn=2.16 skip=0 26img/s vram=20.1G eta=1.99h
+[ 119.28m] step 2860/5703 ep2 loss=0.2823 recon=0.2379 lr=1.14e-04 gn=1.34 skip=0 26img/s vram=20.1G eta=1.98h
+[ 119.96m] step 2880/5703 ep2 loss=0.2475 recon=0.2085 lr=1.12e-04 gn=1.82 skip=0 26img/s vram=20.1G eta=1.96h
+[ 120.64m] step 2900/5703 ep2 loss=0.2727 recon=0.2303 lr=1.11e-04 gn=2.92 skip=0 26img/s vram=20.1G eta=1.94h
+[ 121.31m] step 2920/5703 ep2 loss=0.2683 recon=0.2318 lr=1.10e-04 gn=5.04 skip=0 26img/s vram=20.1G eta=1.93h
+[ 121.99m] step 2940/5703 ep2 loss=0.2657 recon=0.2234 lr=1.09e-04 gn=3.18 skip=0 26img/s vram=20.1G eta=1.91h
+[ 122.67m] step 2960/5703 ep2 loss=0.2995 recon=0.2546 lr=1.08e-04 gn=1.95 skip=0 26img/s vram=20.1G eta=1.89h
+[ 123.35m] step 2980/5703 ep2 loss=0.2888 recon=0.2494 lr=1.06e-04 gn=1.68 skip=0 26img/s vram=20.1G eta=1.88h
+[ 124.10m] step 3000/5703 ep2 loss=0.2880 recon=0.2469 lr=1.05e-04 gn=3.66 skip=0 26img/s vram=20.1G eta=1.86h
+[ 124.78m] step 3020/5703 ep2 loss=0.3387 recon=0.2933 lr=1.04e-04 gn=4.01 skip=0 26img/s vram=20.1G eta=1.85h
+[ 125.45m] step 3040/5703 ep2 loss=0.2299 recon=0.1935 lr=1.03e-04 gn=2.75 skip=0 26img/s vram=20.1G eta=1.83h
+[ 126.13m] step 3060/5703 ep2 loss=0.2648 recon=0.2260 lr=1.02e-04 gn=2.78 skip=0 26img/s vram=20.1G eta=1.82h
+[ 126.81m] step 3080/5703 ep2 loss=0.2836 recon=0.2404 lr=1.01e-04 gn=1.13 skip=0 26img/s vram=20.1G eta=1.80h
+[ 127.49m] step 3100/5703 ep2 loss=0.2467 recon=0.2076 lr=9.93e-05 gn=3.05 skip=0 26img/s vram=20.1G eta=1.78h
+[ 128.16m] step 3120/5703 ep2 loss=0.2640 recon=0.2239 lr=9.81e-05 gn=2.18 skip=0 26img/s vram=20.1G eta=1.77h
+[ 128.84m] step 3140/5703 ep2 loss=0.2521 recon=0.2129 lr=9.70e-05 gn=1.53 skip=0 26img/s vram=20.1G eta=1.75h
+[ 129.52m] step 3160/5703 ep2 loss=0.2970 recon=0.2491 lr=9.58e-05 gn=2.58 skip=0 26img/s vram=20.1G eta=1.74h
+[ 130.20m] step 3180/5703 ep2 loss=0.2063 recon=0.1719 lr=9.46e-05 gn=1.86 skip=0 26img/s vram=20.1G eta=1.72h
+[ 130.88m] step 3200/5703 ep2 loss=0.2639 recon=0.2236 lr=9.34e-05 gn=4.01 skip=0 26img/s vram=20.1G eta=1.71h
+[ 131.56m] step 3220/5703 ep2 loss=0.3437 recon=0.3018 lr=9.22e-05 gn=1.78 skip=0 26img/s vram=20.1G eta=1.69h
+[ 132.23m] step 3240/5703 ep2 loss=0.2644 recon=0.2232 lr=9.10e-05 gn=1.42 skip=0 26img/s vram=20.1G eta=1.68h
+[ 132.91m] step 3260/5703 ep2 loss=0.2797 recon=0.2420 lr=8.98e-05 gn=2.71 skip=0 26img/s vram=20.1G eta=1.66h
+[ 133.59m] step 3280/5703 ep2 loss=0.2644 recon=0.2295 lr=8.86e-05 gn=2.90 skip=0 26img/s vram=20.1G eta=1.64h
+[ 134.34m] step 3300/5703 ep2 loss=0.2947 recon=0.2511 lr=8.75e-05 gn=0.91 skip=0 26img/s vram=20.1G eta=1.63h
+[ 135.02m] step 3320/5703 ep2 loss=0.2872 recon=0.2518 lr=8.63e-05 gn=2.30 skip=0 26img/s vram=20.1G eta=1.62h
+[ 135.70m] step 3340/5703 ep2 loss=0.2396 recon=0.2024 lr=8.51e-05 gn=2.92 skip=0 26img/s vram=20.1G eta=1.60h
+[ 136.37m] step 3360/5703 ep2 loss=0.2821 recon=0.2451 lr=8.39e-05 gn=2.71 skip=0 26img/s vram=20.1G eta=1.58h
+[ 137.05m] step 3380/5703 ep2 loss=0.2735 recon=0.2343 lr=8.28e-05 gn=1.69 skip=0 26img/s vram=20.1G eta=1.57h
+[ 137.73m] step 3400/5703 ep2 loss=0.2718 recon=0.2281 lr=8.16e-05 gn=2.08 skip=0 26img/s vram=20.1G eta=1.55h
+[ 138.41m] step 3420/5703 ep2 loss=0.3016 recon=0.2644 lr=8.04e-05 gn=1.64 skip=0 26img/s vram=20.1G eta=1.54h
+[ 139.08m] step 3440/5703 ep2 loss=0.2933 recon=0.2494 lr=7.92e-05 gn=4.98 skip=0 26img/s vram=20.1G eta=1.52h
+[ 139.76m] step 3460/5703 ep2 loss=0.3268 recon=0.2663 lr=7.81e-05 gn=1.59 skip=0 26img/s vram=20.1G eta=1.51h
+[ 140.44m] step 3480/5703 ep2 loss=0.2857 recon=0.2455 lr=7.69e-05 gn=1.55 skip=0 26img/s vram=20.1G eta=1.50h
+[ 141.12m] step 3500/5703 ep2 loss=0.2838 recon=0.2412 lr=7.58e-05 gn=2.19 skip=0 26img/s vram=20.1G eta=1.48h
+[ 141.79m] step 3520/5703 ep2 loss=0.2523 recon=0.2119 lr=7.46e-05 gn=3.19 skip=0 26img/s vram=20.1G eta=1.47h
+[ 142.47m] step 3540/5703 ep2 loss=0.2621 recon=0.2239 lr=7.35e-05 gn=2.27 skip=0 27img/s vram=20.1G eta=1.45h
+[ 143.15m] step 3560/5703 ep2 loss=0.2580 recon=0.2169 lr=7.23e-05 gn=1.14 skip=0 27img/s vram=20.1G eta=1.44h
+[ 143.83m] step 3580/5703 ep2 loss=0.3330 recon=0.2856 lr=7.12e-05 gn=1.43 skip=0 27img/s vram=20.1G eta=1.42h
+[ 144.56m] step 3600/5703 ep2 loss=0.2269 recon=0.1868 lr=7.00e-05 gn=2.11 skip=0 27img/s vram=20.1G eta=1.41h
+[ 145.23m] step 3620/5703 ep2 loss=0.2454 recon=0.2084 lr=6.89e-05 gn=1.08 skip=0 27img/s vram=20.1G eta=1.39h
+[ 145.91m] step 3640/5703 ep2 loss=0.2863 recon=0.2465 lr=6.78e-05 gn=3.52 skip=0 27img/s vram=20.1G eta=1.38h
+[ 146.59m] step 3660/5703 ep2 loss=0.2608 recon=0.2170 lr=6.67e-05 gn=1.39 skip=0 27img/s vram=20.1G eta=1.36h
+[ 147.27m] step 3680/5703 ep2 loss=0.2538 recon=0.2150 lr=6.55e-05 gn=2.82 skip=0 27img/s vram=20.1G eta=1.35h
+[ 147.94m] step 3700/5703 ep2 loss=0.3046 recon=0.2643 lr=6.44e-05 gn=2.80 skip=0 27img/s vram=20.1G eta=1.33h
+[ 148.62m] step 3720/5703 ep2 loss=0.2612 recon=0.2253 lr=6.33e-05 gn=2.46 skip=0 27img/s vram=20.1G eta=1.32h
+[ 149.30m] step 3740/5703 ep2 loss=0.2674 recon=0.2328 lr=6.22e-05 gn=2.28 skip=0 27img/s vram=20.1G eta=1.31h
+[ 149.98m] step 3760/5703 ep2 loss=0.2628 recon=0.2219 lr=6.11e-05 gn=2.41 skip=0 27img/s vram=20.1G eta=1.29h
+[ 150.65m] step 3780/5703 ep2 loss=0.2999 recon=0.2589 lr=6.00e-05 gn=2.09 skip=0 27img/s vram=20.1G eta=1.28h
+[ 151.33m] step 3800/5703 ep2 loss=0.2727 recon=0.2294 lr=5.89e-05 gn=1.09 skip=0 27img/s vram=20.1G eta=1.26h
+[val] ep2 step3802 l1=0.2312 psnr=22.38dB ssim=0.5846 (mean基线 11.81dB, patchDC基线 18.45dB)
+[ 173.67m] step 3820/5703 ep3 loss=0.2555 recon=0.2178 lr=5.79e-05 gn=1.66 skip=0 23img/s vram=20.1G eta=1.43h
+[ 174.34m] step 3840/5703 ep3 loss=0.2311 recon=0.1893 lr=5.68e-05 gn=1.64 skip=0 23img/s vram=20.1G eta=1.41h
+[ 175.02m] step 3860/5703 ep3 loss=0.2795 recon=0.2415 lr=5.57e-05 gn=2.64 skip=0 24img/s vram=20.1G eta=1.39h
+[ 175.70m] step 3880/5703 ep3 loss=0.2376 recon=0.1962 lr=5.47e-05 gn=1.67 skip=0 24img/s vram=20.1G eta=1.38h
+[ 176.44m] step 3900/5703 ep3 loss=0.1938 recon=0.1664 lr=5.36e-05 gn=2.10 skip=0 24img/s vram=20.1G eta=1.36h
+[ 177.11m] step 3920/5703 ep3 loss=0.2806 recon=0.2390 lr=5.26e-05 gn=3.42 skip=0 24img/s vram=20.1G eta=1.34h
+[ 177.79m] step 3940/5703 ep3 loss=0.3106 recon=0.2608 lr=5.15e-05 gn=1.14 skip=0 24img/s vram=20.1G eta=1.33h
+[ 178.47m] step 3960/5703 ep3 loss=0.2967 recon=0.2515 lr=5.05e-05 gn=2.30 skip=0 24img/s vram=20.1G eta=1.31h
+[ 179.14m] step 3980/5703 ep3 loss=0.2495 recon=0.2072 lr=4.95e-05 gn=1.01 skip=0 24img/s vram=20.1G eta=1.29h
+[ 179.82m] step 4000/5703 ep3 loss=0.2434 recon=0.2076 lr=4.84e-05 gn=1.55 skip=0 24img/s vram=20.1G eta=1.28h
+[ 180.50m] step 4020/5703 ep3 loss=0.2742 recon=0.2331 lr=4.74e-05 gn=1.50 skip=0 24img/s vram=20.1G eta=1.26h
+[ 181.18m] step 4040/5703 ep3 loss=0.2422 recon=0.2050 lr=4.64e-05 gn=1.47 skip=0 24img/s vram=20.1G eta=1.24h
+[ 181.86m] step 4060/5703 ep3 loss=0.2793 recon=0.2409 lr=4.54e-05 gn=1.12 skip=0 24img/s vram=20.1G eta=1.23h
+[ 182.53m] step 4080/5703 ep3 loss=0.2682 recon=0.2274 lr=4.44e-05 gn=1.74 skip=0 24img/s vram=20.1G eta=1.21h
+[ 183.21m] step 4100/5703 ep3 loss=0.3070 recon=0.2625 lr=4.35e-05 gn=0.55 skip=0 24img/s vram=20.1G eta=1.19h
+[ 183.89m] step 4120/5703 ep3 loss=0.2702 recon=0.2277 lr=4.25e-05 gn=1.65 skip=0 24img/s vram=20.1G eta=1.18h
+[ 184.57m] step 4140/5703 ep3 loss=0.2382 recon=0.2006 lr=4.15e-05 gn=1.61 skip=0 24img/s vram=20.1G eta=1.16h
+[ 185.24m] step 4160/5703 ep3 loss=0.3257 recon=0.2840 lr=4.06e-05 gn=0.82 skip=0 24img/s vram=20.1G eta=1.15h
+[ 185.92m] step 4180/5703 ep3 loss=0.2505 recon=0.2062 lr=3.96e-05 gn=2.00 skip=0 24img/s vram=20.1G eta=1.13h
+[ 186.68m] step 4200/5703 ep3 loss=0.2397 recon=0.2030 lr=3.87e-05 gn=0.82 skip=0 24img/s vram=20.1G eta=1.11h
+[ 187.36m] step 4220/5703 ep3 loss=0.2538 recon=0.2134 lr=3.78e-05 gn=1.42 skip=0 24img/s vram=20.1G eta=1.10h
+[ 188.03m] step 4240/5703 ep3 loss=0.2261 recon=0.1952 lr=3.68e-05 gn=2.62 skip=0 24img/s vram=20.1G eta=1.08h
+[ 188.71m] step 4260/5703 ep3 loss=0.2290 recon=0.1922 lr=3.59e-05 gn=1.31 skip=0 24img/s vram=20.1G eta=1.07h
+[ 189.39m] step 4280/5703 ep3 loss=0.2778 recon=0.2311 lr=3.50e-05 gn=1.92 skip=0 24img/s vram=20.1G eta=1.05h
+[ 190.07m] step 4300/5703 ep3 loss=0.2723 recon=0.2301 lr=3.41e-05 gn=1.36 skip=0 24img/s vram=20.1G eta=1.03h
+[ 190.75m] step 4320/5703 ep3 loss=0.2715 recon=0.2319 lr=3.33e-05 gn=1.45 skip=0 24img/s vram=20.1G eta=1.02h
+[ 191.42m] step 4340/5703 ep3 loss=0.2271 recon=0.1874 lr=3.24e-05 gn=1.15 skip=0 24img/s vram=20.1G eta=1.00h
+[ 192.10m] step 4360/5703 ep3 loss=0.2462 recon=0.2102 lr=3.15e-05 gn=5.57 skip=0 24img/s vram=20.1G eta=0.99h
+[ 192.78m] step 4380/5703 ep3 loss=0.2231 recon=0.1897 lr=3.07e-05 gn=1.29 skip=0 24img/s vram=20.1G eta=0.97h
+[ 193.46m] step 4400/5703 ep3 loss=0.2509 recon=0.2128 lr=2.98e-05 gn=1.01 skip=0 24img/s vram=20.1G eta=0.95h
+[ 194.13m] step 4420/5703 ep3 loss=0.3351 recon=0.2950 lr=2.90e-05 gn=1.78 skip=0 24img/s vram=20.1G eta=0.94h
+[ 194.81m] step 4440/5703 ep3 loss=0.2634 recon=0.2235 lr=2.82e-05 gn=0.97 skip=0 24img/s vram=20.1G eta=0.92h
+[ 195.49m] step 4460/5703 ep3 loss=0.2505 recon=0.2179 lr=2.73e-05 gn=1.29 skip=0 24img/s vram=20.1G eta=0.91h
+[ 196.17m] step 4480/5703 ep3 loss=0.2611 recon=0.2184 lr=2.65e-05 gn=1.41 skip=0 24img/s vram=20.1G eta=0.89h
+[ 196.92m] step 4500/5703 ep3 loss=0.2777 recon=0.2357 lr=2.58e-05 gn=0.53 skip=0 24img/s vram=20.1G eta=0.88h
+[ 197.60m] step 4520/5703 ep3 loss=0.2898 recon=0.2432 lr=2.50e-05 gn=1.60 skip=0 24img/s vram=20.1G eta=0.86h
+[ 198.28m] step 4540/5703 ep3 loss=0.3095 recon=0.2639 lr=2.42e-05 gn=0.95 skip=0 24img/s vram=20.1G eta=0.85h
+[ 198.96m] step 4560/5703 ep3 loss=0.2387 recon=0.2003 lr=2.34e-05 gn=0.59 skip=0 24img/s vram=20.1G eta=0.83h
+[ 199.64m] step 4580/5703 ep3 loss=0.2780 recon=0.2367 lr=2.27e-05 gn=0.87 skip=0 24img/s vram=20.1G eta=0.82h
+[ 200.31m] step 4600/5703 ep3 loss=0.2407 recon=0.1976 lr=2.20e-05 gn=1.75 skip=0 24img/s vram=20.1G eta=0.80h
+[ 200.99m] step 4620/5703 ep3 loss=0.2333 recon=0.1986 lr=2.12e-05 gn=1.38 skip=0 25img/s vram=20.1G eta=0.79h
+[ 201.67m] step 4640/5703 ep3 loss=0.2311 recon=0.1992 lr=2.05e-05 gn=1.10 skip=0 25img/s vram=20.1G eta=0.77h
+[ 202.35m] step 4660/5703 ep3 loss=0.2599 recon=0.2179 lr=1.98e-05 gn=1.32 skip=0 25img/s vram=20.1G eta=0.75h
+[ 203.03m] step 4680/5703 ep3 loss=0.2481 recon=0.2118 lr=1.91e-05 gn=1.49 skip=0 25img/s vram=20.1G eta=0.74h
+[ 203.70m] step 4700/5703 ep3 loss=0.2577 recon=0.2178 lr=1.84e-05 gn=1.06 skip=0 25img/s vram=20.1G eta=0.72h
+[ 204.38m] step 4720/5703 ep3 loss=0.2594 recon=0.2178 lr=1.78e-05 gn=1.50 skip=0 25img/s vram=20.1G eta=0.71h
+[ 205.06m] step 4740/5703 ep3 loss=0.2625 recon=0.2370 lr=1.71e-05 gn=1.77 skip=0 25img/s vram=20.1G eta=0.69h
+[ 205.74m] step 4760/5703 ep3 loss=0.2494 recon=0.2191 lr=1.65e-05 gn=0.93 skip=0 25img/s vram=20.1G eta=0.68h
+[ 206.41m] step 4780/5703 ep3 loss=0.2065 recon=0.1729 lr=1.58e-05 gn=0.97 skip=0 25img/s vram=20.1G eta=0.66h
+[ 207.15m] step 4800/5703 ep3 loss=0.2739 recon=0.2297 lr=1.52e-05 gn=1.08 skip=0 25img/s vram=20.1G eta=0.65h
+[ 207.82m] step 4820/5703 ep3 loss=0.2958 recon=0.2537 lr=1.46e-05 gn=1.37 skip=0 25img/s vram=20.1G eta=0.63h
+[ 208.50m] step 4840/5703 ep3 loss=0.2876 recon=0.2502 lr=1.40e-05 gn=0.76 skip=0 25img/s vram=20.1G eta=0.62h
+[ 209.18m] step 4860/5703 ep3 loss=0.2706 recon=0.2350 lr=1.34e-05 gn=0.40 skip=0 25img/s vram=20.1G eta=0.60h
+[ 209.86m] step 4880/5703 ep3 loss=0.2578 recon=0.2191 lr=1.29e-05 gn=1.57 skip=0 25img/s vram=20.1G eta=0.59h
+[ 210.53m] step 4900/5703 ep3 loss=0.2469 recon=0.2092 lr=1.23e-05 gn=1.04 skip=0 25img/s vram=20.1G eta=0.58h
+[ 211.21m] step 4920/5703 ep3 loss=0.2679 recon=0.2283 lr=1.18e-05 gn=0.45 skip=0 25img/s vram=20.1G eta=0.56h
+[ 211.89m] step 4940/5703 ep3 loss=0.2827 recon=0.2357 lr=1.12e-05 gn=1.21 skip=0 25img/s vram=20.1G eta=0.55h
+[ 212.57m] step 4960/5703 ep3 loss=0.3046 recon=0.2638 lr=1.07e-05 gn=1.17 skip=0 25img/s vram=20.1G eta=0.53h
+[ 213.25m] step 4980/5703 ep3 loss=0.2274 recon=0.1893 lr=1.02e-05 gn=1.22 skip=0 25img/s vram=20.1G eta=0.52h
+[ 213.92m] step 5000/5703 ep3 loss=0.2954 recon=0.2546 lr=9.71e-06 gn=0.65 skip=0 25img/s vram=20.1G eta=0.50h
+[ 214.60m] step 5020/5703 ep3 loss=0.2827 recon=0.2419 lr=9.23e-06 gn=0.72 skip=0 25img/s vram=20.1G eta=0.49h
+[ 215.28m] step 5040/5703 ep3 loss=0.2201 recon=0.1795 lr=8.76e-06 gn=0.43 skip=0 25img/s vram=20.1G eta=0.47h
+[ 215.96m] step 5060/5703 ep3 loss=0.2250 recon=0.1896 lr=8.31e-06 gn=1.02 skip=0 25img/s vram=20.1G eta=0.46h
+[ 216.63m] step 5080/5703 ep3 loss=0.2429 recon=0.2013 lr=7.86e-06 gn=0.89 skip=0 25img/s vram=20.1G eta=0.44h
+[ 217.37m] step 5100/5703 ep3 loss=0.2874 recon=0.2474 lr=7.44e-06 gn=1.31 skip=0 25img/s vram=20.1G eta=0.43h
+[ 218.05m] step 5120/5703 ep3 loss=0.2534 recon=0.2174 lr=7.02e-06 gn=0.70 skip=0 25img/s vram=20.1G eta=0.41h
+[ 218.72m] step 5140/5703 ep3 loss=0.3059 recon=0.2595 lr=6.62e-06 gn=0.63 skip=0 25img/s vram=20.1G eta=0.40h
+[ 219.40m] step 5160/5703 ep3 loss=0.2797 recon=0.2375 lr=6.23e-06 gn=0.87 skip=0 25img/s vram=20.1G eta=0.38h
+[ 220.08m] step 5180/5703 ep3 loss=0.2596 recon=0.2226 lr=5.86e-06 gn=0.76 skip=0 25img/s vram=20.1G eta=0.37h
+[ 220.76m] step 5200/5703 ep3 loss=0.2027 recon=0.1716 lr=5.50e-06 gn=0.74 skip=0 25img/s vram=20.1G eta=0.36h
+[ 221.43m] step 5220/5703 ep3 loss=0.2484 recon=0.2050 lr=5.15e-06 gn=0.86 skip=0 25img/s vram=20.1G eta=0.34h
+[ 222.11m] step 5240/5703 ep3 loss=0.2970 recon=0.2555 lr=4.82e-06 gn=1.11 skip=0 25img/s vram=20.1G eta=0.33h
+[ 222.79m] step 5260/5703 ep3 loss=0.2342 recon=0.1940 lr=4.50e-06 gn=0.85 skip=0 25img/s vram=20.1G eta=0.31h
+[ 223.47m] step 5280/5703 ep3 loss=0.2674 recon=0.2287 lr=4.19e-06 gn=0.74 skip=0 25img/s vram=20.1G eta=0.30h
+[ 224.15m] step 5300/5703 ep3 loss=0.2559 recon=0.2179 lr=3.90e-06 gn=0.83 skip=0 25img/s vram=20.1G eta=0.28h
+[ 224.83m] step 5320/5703 ep3 loss=0.2062 recon=0.1677 lr=3.62e-06 gn=0.61 skip=0 25img/s vram=20.1G eta=0.27h
+[ 225.50m] step 5340/5703 ep3 loss=0.2319 recon=0.1991 lr=3.35e-06 gn=0.34 skip=0 25img/s vram=20.1G eta=0.26h
+[ 226.18m] step 5360/5703 ep3 loss=0.2818 recon=0.2429 lr=3.10e-06 gn=0.77 skip=0 25img/s vram=20.1G eta=0.24h
+[ 226.86m] step 5380/5703 ep3 loss=0.2709 recon=0.2334 lr=2.87e-06 gn=1.30 skip=0 25img/s vram=20.1G eta=0.23h
+[ 227.62m] step 5400/5703 ep3 loss=0.2428 recon=0.2016 lr=2.64e-06 gn=0.58 skip=0 25img/s vram=20.1G eta=0.21h
+[ 228.30m] step 5420/5703 ep3 loss=0.2646 recon=0.2229 lr=2.44e-06 gn=0.88 skip=0 25img/s vram=20.1G eta=0.20h
+[ 228.97m] step 5440/5703 ep3 loss=0.2883 recon=0.2430 lr=2.24e-06 gn=0.52 skip=0 25img/s vram=20.1G eta=0.18h
+[ 229.65m] step 5460/5703 ep3 loss=0.2364 recon=0.1999 lr=2.06e-06 gn=0.89 skip=0 25img/s vram=20.1G eta=0.17h
+[ 230.33m] step 5480/5703 ep3 loss=0.2629 recon=0.2247 lr=1.89e-06 gn=0.75 skip=0 25img/s vram=20.1G eta=0.16h
+[ 231.01m] step 5500/5703 ep3 loss=0.2536 recon=0.2092 lr=1.74e-06 gn=0.84 skip=0 25img/s vram=20.1G eta=0.14h
+[ 231.68m] step 5520/5703 ep3 loss=0.2334 recon=0.1984 lr=1.60e-06 gn=0.80 skip=0 25img/s vram=20.1G eta=0.13h
+[ 232.36m] step 5540/5703 ep3 loss=0.2830 recon=0.2469 lr=1.48e-06 gn=0.46 skip=0 25img/s vram=20.1G eta=0.11h
+[ 233.04m] step 5560/5703 ep3 loss=0.2302 recon=0.1923 lr=1.37e-06 gn=0.34 skip=0 25img/s vram=20.1G eta=0.10h
+[ 233.72m] step 5580/5703 ep3 loss=0.3064 recon=0.2571 lr=1.27e-06 gn=0.89 skip=0 25img/s vram=20.1G eta=0.09h
+[ 234.39m] step 5600/5703 ep3 loss=0.2640 recon=0.2206 lr=1.19e-06 gn=0.59 skip=0 25img/s vram=20.1G eta=0.07h
+[ 235.07m] step 5620/5703 ep3 loss=0.2615 recon=0.2226 lr=1.13e-06 gn=0.48 skip=0 26img/s vram=20.1G eta=0.06h
+[ 235.75m] step 5640/5703 ep3 loss=0.2460 recon=0.2086 lr=1.07e-06 gn=0.44 skip=0 26img/s vram=20.1G eta=0.04h
+[ 236.43m] step 5660/5703 ep3 loss=0.2284 recon=0.1925 lr=1.03e-06 gn=0.60 skip=0 26img/s vram=20.1G eta=0.03h
+[ 237.10m] step 5680/5703 ep3 loss=0.2707 recon=0.2293 lr=1.01e-06 gn=0.47 skip=0 26img/s vram=20.1G eta=0.02h
+[ 237.87m] step 5700/5703 ep3 loss=0.2722 recon=0.2308 lr=1.00e-06 gn=0.78 skip=0 26img/s vram=20.1G eta=0.00h
+[val] ep3 step5703 l1=0.2260 psnr=22.55dB ssim=0.5927 (mean基线 11.81dB, patchDC基线 18.45dB)
+[done] steps=5703 epochs=3 best_val_psnr=22.55 wall=259.7min
