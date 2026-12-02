@@ -1,0 +1,24 @@
+--- model_v2_linattn.py.bak_pre_harden	2026-12-02 16:02:44.647423401 +0800
++++ model_v2_linattn.py	2026-12-02 16:02:47.270710588 +0800
+@@ -1963,6 +1963,12 @@
+         # ── 阶段3-CE: 用同一个读出状态算出每步 codebook logits + 交叉熵 ──
+         #   读出循环/carry 与像素路径**逐位同一条**（同一 decoder 前向, 只是输出头不同）。
+         if getattr(self, "token_head", None) is not None:
++            # 阶段3-CE 在像素损失前早返回 ⇒ REPA 块不会被执行。此处显式报错，
++            # 避免「--repa 1 与 --token_ce 1 同开时 REPA 被静默跳过」。
++            if repa_feat is not None:
++                raise RuntimeError(
++                    "REPA 与阶段3-CE（token_head）不能同时开启：token 解码在像素损失前"
++                    "早返回，REPA 会被静默跳过。请设 --repa 0 或 --token_ce 0。")
+             return self._token_decode(target_ids)
+         if pix.dim() == 3:
+             pix = pix.unsqueeze(1)                           # (B,1,N,pp)
+@@ -1990,6 +1996,8 @@
+             _tf = F.normalize(repa_feat.float(), dim=-1).unsqueeze(1)  # (B,1,N,C)
+             assert _tf.shape[-2] == _sf.shape[-2], \
+                 f"REPA 教师网格 {_tf.shape[-2]} != 学生 patch 数 {_sf.shape[-2]}"
++            assert _tf.shape[-1] == _sf.shape[-1], \
++                f"REPA 特征维度 {_tf.shape[-1]} != repa_proj 输出 {_sf.shape[-1]}（检查 --repa_cfg / --repa_dim）"
+             _repa = (1.0 - (_sf * _tf).sum(-1)).mean()
+             res["repa"] = _repa.detach()
+             res["loss"] = res["loss"] + self.repa_w * _repa

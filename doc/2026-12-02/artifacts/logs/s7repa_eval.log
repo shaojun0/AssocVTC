@@ -1,0 +1,23 @@
+[watch] start 2026-12-02T15:45:08+08:00
+[watch] training done 2026-12-02T18:47:09+08:00, start eval
+[fast] 嵌套 FSQ: groups=8 每步+32码 codes=[33, 65, 97, 129, 161, 193, 225, 257] bits=[526.9, 1037.8, 1548.7, 2059.6, 2570.5, 3081.4, 3592.3, 4103.2] (z_cls 量化)
+[fast] ckpt=/root/autodl-tmp/v20_224/s7repa/ckpt_best.pt
+  recurrent=True T=8 cum_z_s=[32, 64, 96, 128, 160, 192, 224, 256] K=32 zs_dim=0
+[fast] val images = 5000
+[fast] 640/5000 …
+[fast] 1280/5000 …
+[fast] 1920/5000 …
+[fast] 2560/5000 …
+[fast] 3200/5000 …
+[fast] 3840/5000 …
+[fast] 4480/5000 …
+[fast] step1 cum_z= 32 PSNR=18.569 L1_255=20.851 rFID=162.699
+[fast] step2 cum_z= 64 PSNR=19.894 L1_255=17.688 rFID=138.529
+[fast] step3 cum_z= 96 PSNR=20.769 L1_255=15.993 rFID=120.088
+[fast] step4 cum_z=128 PSNR=21.365 L1_255=14.950 rFID=106.267
+[fast] step5 cum_z=160 PSNR=21.815 L1_255=14.209 rFID=96.127
+[fast] step6 cum_z=192 PSNR=22.148 L1_255=13.690 rFID=87.992
+[fast] step7 cum_z=224 PSNR=22.399 L1_255=13.311 rFID=82.262
+[fast] step8 cum_z=256 PSNR=22.500 L1_255=13.135 rFID=80.383
+[fast] -> /root/autodl-tmp/v20_224/eval/s7repa_rfid.json
+[watch] eval rc=0 2026-12-02T18:54:17+08:00

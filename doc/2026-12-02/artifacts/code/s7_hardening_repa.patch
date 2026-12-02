@@ -1,0 +1,40 @@
+--- repa_loss.py.bak_pre_harden	2026-12-02 16:02:44.647423401 +0800
++++ repa_loss.py	2026-12-02 16:02:50.543986341 +0800
+@@ -183,18 +183,27 @@
+ 
+     @torch.no_grad()
+     def forward(self, x: torch.Tensor) -> torch.Tensor:
+-        """x: (B,3,224,224) 归一化输入 → (B, out_grid², hidden) float32（冻结）。"""
+-        out = self.net(x)
+-        f = out.last_hidden_state[:, self.n_prefix:]        # (B, L, C)
+-        B, L, C = f.shape
+-        g = int(round(math.sqrt(L)))
+-        f = f.transpose(1, 2).reshape(B, C, g, g)
+-        if g != self.out_grid:
+-            f = F.interpolate(f, size=(self.out_grid, self.out_grid),
+-                              mode="bicubic", align_corners=False)
++        """x: (B,3,224,224) 归一化输入 → (B, out_grid², hidden) float32（冻结）。
++
++        教师强制在 **fp32** 下前向：训练循环整体套着 bf16 autocast，若教师跟着
++        走 bf16，cosine 目标会带 ~0.4% 的量化噪声（实测 bf16 特征与 fp32 的
++        cos 差在该量级）。这里显式关掉 autocast，教师输出恒为 fp32。
++        """
++        with torch.autocast(device_type=("cuda" if x.is_cuda else "cpu"),
++                            enabled=False):
++            out = self.net(x.float())
++            f = out.last_hidden_state[:, self.n_prefix:]    # (B, L, C)
++            B, L, C = f.shape
++            g = int(round(math.sqrt(L)))
++            f = f.transpose(1, 2).reshape(B, C, g, g)
++            if g != self.out_grid:
++                f = F.interpolate(f, size=(self.out_grid, self.out_grid),
++                                  mode="bicubic", align_corners=False)
+         return f.flatten(2).transpose(1, 2).float()
+ 
+ 
+ def build_teacher(ckpt: str, cfg_json: str = "", out_grid: int = 14,
+                   img_size: int = 224, verbose: bool = True) -> SemanticFeatureTeacher:
+-    return SemanticFeatureTeacher(ckpt, cfg_json, out_grid, img_size, verbose)
++    t = SemanticFeatureTeacher(ckpt, cfg_json, out_grid, img_size, verbose)
++    t.eval()      # 内部 net 已 eval；让返回模块自身也处于 eval 模式
++    return t
