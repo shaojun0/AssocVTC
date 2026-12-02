@@ -1,0 +1,50 @@
+--- train_linattn.py.bak_s6nested_20261202	2026-11-30 15:51:22.366851626 +0800
++++ train_linattn.py	2026-12-02 09:47:32.410502224 +0800
+@@ -512,6 +512,10 @@
+                          "（6 维, 64,000 码 ⇒ 15.97 bit/token, 32 token = 512 bit/图）")
+     ap.add_argument("--fsq_cls", type=int, default=1,
+                     help="1 = z_cls 也量化（528 bit/图）; 0 = 只量化 z_s（FlexTok 式, 512 bit/图）")
++    ap.add_argument("--fsq_groups", type=int, default=0,
++                    help="嵌套 FSQ（2026-12-02 FlexTok 对齐臂）: G>0 ⇒ 每 token 的码分 G 组"
++                         "（levels 重复 G 次）, 解码器第 t 步只读前 t 组 ⇒ 每步固定新增 K 个码;"
++                         " 0=关（旧 fsq 臂逐位不变）。需 --fsq 1, dec_steps 步数 = G")
+     ap.add_argument("--recon_loss", default="l1", choices=["l1", "l2"],
+                     help="重建损失形式（2026-11-23）: l1=逐像素 L1（默认/主线口径）; "
+                          "l2=逐像素 MSE（直接优化 PSNR）")
+@@ -695,6 +699,7 @@
+         fsq=int(getattr(args, "fsq", 0)),
+         fsq_levels=str(getattr(args, "fsq_levels", "8,8,8,5,5,5")),
+         fsq_cls=int(getattr(args, "fsq_cls", 1)),
++        fsq_groups=int(getattr(args, "fsq_groups", 0)),
+         # ── I1/I2 潜变量头（0 = 默认关 ⇒ cfg/state_dict 逐字段/逐 key 不变）──
+         z_head=int(getattr(args, "z_head", 0)),
+         # ── 阶段3-CE token 分类头（0 = 默认关 ⇒ 逐字段/逐 key 不变）──
+@@ -860,7 +865,8 @@
+                | {k for k in missing if k.startswith("z_head.")}   # I1/I2 新头
+                | {k for k in missing if k.startswith("token_head.")}  # 阶段3-CE 新头
+                | {k for k in missing if k.startswith(("zs_proj.", "zcls_proj."))}
+-               | {k for k in missing if k.startswith("fsq.")})   # FSQ 新瓶颈
++               | {k for k in missing if k.startswith("fsq.")}     # FSQ 新瓶颈
++               | {k for k in missing if k.startswith("fsq_cls_mod.")})  # 嵌套臂新 cls 量化器
+     assert set(missing) <= allowed, \
+         f"除 mem_pos/refiner.*/FC 瓶颈外还有未加载参数（形状不符?）: " \
+         f"{[k for k in missing if k not in allowed][:8]}"
+@@ -998,6 +1004,18 @@
+               f"bit/图={pc['fsq_bits_per_image']:.1f} "
+               f"(z_cls 量化={bool(model.fsq_cls)}; 无码本/无 commitment loss; "
+               f"对比 CE 臂 196x14=2744 bit/图)", flush=True)
++        _g = int(getattr(model, "fsq_groups", 0))
++        if _g > 0:
++            _per = float(model.fsq.bits_per_token) / _g
++            _codes = pc["fsq_codes_per_image"]
++            _steps = len(model.decoder.steps) if model.recurrent else 1
++            assert _steps == _g, \
++                f"嵌套 FSQ 要求解码步数 T={_steps} == fsq_groups={_g}"
++            _p(f"[fsq-nested] groups={_g} 组大小={model.fsq.nest_group_size}维 "
++                  f"每步新增码数={cfg.num_specials} 每步信息={cfg.num_specials * _per:.1f} bit "
++                  f"末步总码数={_codes} 末步信息={pc['fsq_bits_per_image']:.1f} bit "
++                  f"({_g} 步 × {cfg.num_specials} 码; z_cls 单组 {_per:.1f} bit 常驻)",
++                  flush=True)
+     _p(f"[alit] loss_weights={model.loss_weights or '(平权)'} "
+           f"dh_mode={model.dh_mode} dh_quantile={model.dh_quantile} "
+           f"sample_grad_iters={model.sample_grad_iters} "

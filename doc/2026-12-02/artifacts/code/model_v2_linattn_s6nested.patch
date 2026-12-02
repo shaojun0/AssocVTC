@@ -1,0 +1,190 @@
+--- model_v2_linattn.py.bak_s6nested_20261202	2026-12-01 13:02:17.443607902 +0800
++++ model_v2_linattn.py	2026-12-02 09:48:00.854148124 +0800
+@@ -857,10 +857,14 @@
+ 
+     def forward(self, z_cls: Tensor, z_s: Tensor, mem_extra: Optional[Tensor] = None,
+                 extra_per_step: int = 0, halt_target: Optional[Tensor] = None,
+-                halt_quantile: float = 0.5) -> Tensor:
++                halt_quantile: float = 0.5,
++                mem_per_step: Optional[list] = None) -> Tensor:
+         assert z_cls.dim() == 3 and z_s.dim() == 3, "z_cls/z_s 须为 (B,·,D)"
+         assert z_cls.shape[1] == 1 and z_s.shape[1] == self.num_specials, \
+             f"z_cls 应 1 列 / z_s 应 {self.num_specials} 列"
++        if mem_per_step is not None:
++            assert len(mem_per_step) == len(self.windows), \
++                f"嵌套前缀数 {len(mem_per_step)} != 解码步数 {len(self.windows)}"
+         mem = torch.cat([z_cls, z_s], dim=1)                # (B,1+K,D_enc)
+         mem = self.mem_norm(self.mem_proj(mem)) + self.mem_pos
+         base_len = mem.shape[1]
+@@ -873,8 +877,16 @@
+         Y = base
+         Ys, pixs, halt_masks = [], [], []
+         for si, (lo, hi) in enumerate(self.windows):
+-            Y = self.stack(Y, _step_mem_with_extra(
+-                mem, lo, hi, base_len, mem_extra, extra_per_step, si))  # 只读本步那块
++            if mem_per_step is not None:
++                # 嵌套臂: 第 si 步读**该步的前缀重建**整块 (B,1+K,D_enc)
++                _m = mem_per_step[si]
++                assert _m.dim() == 3 and _m.shape[0] == B \
++                    and _m.shape[1] == self.num_specials + 1, \
++                    f"mem_per_step[{si}] 形状 {tuple(_m.shape)} 须 (B,{self.num_specials + 1},·)"
++                Y = self.stack(Y, self.mem_norm(self.mem_proj(_m)) + self.mem_pos)
++            else:
++                Y = self.stack(Y, _step_mem_with_extra(
++                    mem, lo, hi, base_len, mem_extra, extra_per_step, si))  # 只读本步那块
+             Ys.append(Y)
+             if halt_target is not None:
+                 # E-B2 臂 4: 本步像素预测 → 逐 patch 误差 ⇒ "已完成" patch 的 carry 行
+@@ -1452,6 +1464,14 @@
+     fsq_cls: int = 1             # 1 = z_cls 也量化（整个中间表示全离散, 528 bit/图）
+     fsq_eps: float = 1e-3        # 与官方 FSQ 实现一致: 档位边界留 eps 防 tanh 饱和
+ 
++    # ── 嵌套 FSQ（2026-12-02「与 FlexTok 每步信息量对齐」臂）──
++    #   `fsq_groups=G>0` ⇒ 每 token 的 FSQ 码分成 G 组（`fsq_levels` 重复 G 次:
++    #   G=8 + 6 维 = 48 维 = 8×15.97 = 127.7 bit/token）, 解码器第 t 步只读
++    #   **前 t 组**（后面组置零, 用同一个 up 投影）⇒ 每步固定新增 K 个码。
++    #   z_cls 用单独的单组 FSQ（`fsq_cls_mod`, 16 bit）常驻可见。
++    #   默认 0 = 关 ⇒ 旧 FSQ 臂（fsq=1）逐位不变。
++    fsq_groups: int = 0
++
+     @property
+     def num_patches(self) -> int:
+         return (self.img_size // self.patch) ** 2
+@@ -1563,6 +1583,14 @@
+         # ── FSQ 量化瓶颈（阶段2+FSQ 臂）: `fsq=0`（默认）⇒ None ⇒ 不进 state_dict ──
+         self.fsq = self._build_fsq(cfg)
+         self.fsq_cls = int(getattr(cfg, "fsq_cls", 1))
++        self.fsq_groups = int(getattr(cfg, "fsq_groups", 0))
++        self._nested_prefixes = None        # 嵌套臂: quantize_code 缓存的每步前缀
++        self.fsq_cls_mod = None
++        if self.fsq is not None and self.fsq_groups > 0 and self.fsq_cls:
++            _dim_q = int(cfg.zs_dim) or int(cfg.enc_dim)
++            _lv = parse_fsq_levels(getattr(cfg, "fsq_levels", "8,8,8,5,5,5"))
++            self.fsq_cls_mod = FSQ(dim=_dim_q, levels=_lv, out_dim=_dim_q,
++                                   eps=float(getattr(cfg, "fsq_eps", 1e-3)))
+ 
+         # ── E-B2 / E-B1 / E-B4 开关（全是普通 python 属性, **不进 state_dict**）──
+         self.loss_weights = parse_loss_weights(cfg.loss_weights)
+@@ -1587,10 +1615,18 @@
+         输入/输出宽度 = `zs_dim or enc_dim`（= `project_code` 之后、`mem_proj` 之前），
+         因此 `mem_proj`/解码器**一行不改**；量化只发生在编码器末端 FC 与解码器之间。
+         """
+-        if int(getattr(cfg, "fsq", 0)) <= 0:
++        g_nest = int(getattr(cfg, "fsq_groups", 0))
++        if int(getattr(cfg, "fsq", 0)) <= 0 and g_nest <= 0:
+             return None
+         levels = parse_fsq_levels(getattr(cfg, "fsq_levels", "8,8,8,5,5,5"))
+         dim = int(cfg.zs_dim) or int(cfg.enc_dim)
++        if g_nest > 0:
++            # 嵌套臂: 单组 levels 重复 G 次 ⇒ 码字 = 48 维 (G 组 × 6 维)
++            m = FSQ(dim=dim, levels=levels * g_nest, out_dim=dim,
++                    eps=float(getattr(cfg, "fsq_eps", 1e-3)))
++            m.nest_groups = int(g_nest)          # 普通属性（不进 state_dict）
++            m.nest_group_size = int(len(levels))
++            return m
+         return FSQ(dim=dim, levels=levels, out_dim=dim,
+                    eps=float(getattr(cfg, "fsq_eps", 1e-3)))
+ 
+@@ -1679,11 +1715,44 @@
+         """
+         if self.fsq is None:
+             return z_cls, z_s
++        if int(getattr(self, "fsq_groups", 0)) > 0:
++            # 嵌套臂: 缓存 t=1..G 的前缀重建（第 t 个只含前 t 组码）, 末个 = 全量
++            self._nested_prefixes = self.quant_prefixes(z_cls, z_s)
++            return self._nested_prefixes[-1]
+         z_s = self.fsq(z_s)
+         if self.fsq_cls:
+             z_cls = self.fsq(z_cls)
+         return z_cls, z_s
+ 
++    def quant_prefixes(self, z_cls: Tensor, z_s: Tensor):
++        """嵌套 FSQ: 返回 [(z_cls_q, z_s_t)] for t=1..G（`fsq_groups=G`）。
++
++        第 t 个元素 = 把 48 维码字里**第 t 组之后**的组置零后经同一个 `up` 投影:
++            u = down(z_s) → zh=half·tanh(u) → q=round(zh)/half → STE
++            z_s_t = up(STE·mask_t)     (mask_t 只保留前 t 组)
++        ⇒ 每步新增恰 K 个码（K=num_specials）, 末步 = 全量 48 维 FSQ 重建。
++        `fsq_cls=1` ⇒ z_cls 用单独的单组 FSQ（16 bit）**常驻**可见。
++        """
++        g = int(self.fsq_groups)
++        gs = int(self.fsq.nest_group_size)
++        dt = z_s.dtype
++        u = self.fsq.down(z_s.float())                 # (B,K,G*gs) fp32
++        zh = self.fsq.bound(u)                         # ±half（可微）
++        q = self.fsq.quantize(zh)                      # [−1,1] 常数
++        q_st = (zh + (q - zh).detach()).to(dt)         # STE
++        if self.fsq_cls:
++            zcq = (self.fsq_cls_mod(z_cls) if self.fsq_cls_mod is not None
++                   else self.fsq(z_cls))
++        else:
++            zcq = z_cls
++        ones = torch.ones_like(q_st)
++        out = []
++        for t in range(1, g + 1):
++            keep = ones.clone()
++            keep[..., t * gs:] = 0.0
++            out.append((zcq, self.fsq.up(q_st * keep)))
++        return out
++
+     def project_code(self, z_cls: Tensor, z_s: Tensor) -> Tuple[Tensor, Tensor]:
+         """编码器末端 FC 瓶颈: (B,1,enc_dim)/(B,K,enc_dim) → (·,·,zs_dim)。
+ 
+@@ -1860,9 +1929,20 @@
+         # E-B2 臂 4: stop-gradient 需要解码器在循环内看到每步像素误差
+         halt_target = (target_pix.detach()
+                        if (self.dh_mode == 3 and self.recurrent) else None)
++        # ── 嵌套 FSQ 臂: 每步读该步的前缀重建（quantize_code 已缓存）──
++        mem_per_step = None
++        if int(getattr(self, "fsq_groups", 0)) > 0:
++            assert self.recurrent and not self.parallel \
++                and self.dec_attn == "std", "嵌套 FSQ 只支持 std 循环解码器"
++            assert self.dh_mode != 3, "嵌套 FSQ 暂不支持 dh_mode=3（halt 需要逐步前缀）"
++            assert self._nested_prefixes is not None, \
++                "嵌套 FSQ 前缀未缓存：decode() 前须先走 encode()/quantize_code()"
++            mem_per_step = [torch.cat([zc, zs], dim=1)
++                            for (zc, zs) in self._nested_prefixes]   # (B,1+K,D)
+         pix = self.decoder(z_cls, z_s, mem_extra=mem_extra,
+                            extra_per_step=extra_per_step,
+-                           halt_target=halt_target, halt_quantile=self.dh_quantile)
++                           halt_target=halt_target, halt_quantile=self.dh_quantile,
++                           mem_per_step=mem_per_step)
+         # ── 阶段3-CE: 用同一个读出状态算出每步 codebook logits + 交叉熵 ──
+         #   读出循环/carry 与像素路径**逐位同一条**（同一 decoder 前向, 只是输出头不同）。
+         if getattr(self, "token_head", None) is not None:
+@@ -1919,13 +1999,20 @@
+             return 0 if m is None else sum(p.numel() for p in m.parameters())
+         # 编码器末端 FC 瓶颈算进"编码器"（它是编码器的一部分）
+         enc = n(self.encoder) + n(getattr(self, "zs_proj", None)) \
+-            + n(getattr(self, "zcls_proj", None)) + n(getattr(self, "fsq", None))
++            + n(getattr(self, "zcls_proj", None)) + n(getattr(self, "fsq", None)) \
++            + n(getattr(self, "fsq_cls_mod", None))
+         dec = n(self.decoder) + n(getattr(self, "z_head", None)) \
+             + n(getattr(self, "token_head", None))   # z_head（I1/I2）/ token 头（S3-CE）
+         ref = n(self.refiner)
+         fsq = getattr(self, "fsq", None)
+         n_tok = int(self.num_specials) + (1 if getattr(self, "fsq_cls", 0) else 0)
+-        bits_img = (n_tok * fsq.bits_per_token) if fsq is not None else 0.0
++        if fsq is not None and int(getattr(self, "fsq_groups", 0)) > 0:
++            # 嵌套臂: K×G 个 16-bit 码（z_cls 单组 16 bit 常驻）
++            _per = float(fsq.bits_per_token) / int(self.fsq_groups)
++            bits_img = (int(self.num_specials) * int(self.fsq_groups) * _per
++                        + (_per if int(self.fsq_cls) else 0.0))
++        else:
++            bits_img = (n_tok * fsq.bits_per_token) if fsq is not None else 0.0
+         return {"encoder": enc, "decoder": dec, "refiner": ref,
+                 "enc_fc": n(getattr(self, "zs_proj", None))
+                           + n(getattr(self, "zcls_proj", None)),
+@@ -1938,6 +2025,12 @@
+                 "fsq_bits_per_token": (round(fsq.bits_per_token, 3)
+                                        if fsq is not None else 0.0),
+                 "fsq_bits_per_image": round(bits_img, 2),
++                "fsq_groups": int(getattr(self, "fsq_groups", 0)),
++                "fsq_codes_per_image": (
++                    int(self.num_specials) * int(getattr(self, "fsq_groups", 0))
++                    + (1 if (int(getattr(self, "fsq_groups", 0)) > 0
++                             and int(getattr(self, "fsq_cls", 0))) else 0)
++                    if fsq is not None else 0),
+                 "total": enc + dec + ref,
+                 "enc_M": round(enc / 1e6, 3), "dec_M": round(dec / 1e6, 3),
+                 "refiner_M": round(ref / 1e6, 3),
