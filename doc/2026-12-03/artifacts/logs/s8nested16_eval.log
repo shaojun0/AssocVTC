@@ -1,0 +1,28 @@
+[fast] 嵌套 FSQ: groups=8 循环×2 每步+32码 codes=[33, 33, 65, 65, 97, 97, 129, 129, 161, 161, 193, 193, 225, 225, 257, 257] bits=[526.9, 526.9, 1037.8, 1037.8, 1548.7, 1548.7, 2059.6, 2059.6, 2570.5, 2570.5, 3081.4, 3081.4, 3592.3, 3592.3, 4103.2, 4103.2] (z_cls 量化)
+[fast] ckpt=/root/autodl-tmp/v20_224/s8nested16/ckpt_best.pt
+  recurrent=True T=16 cum_z_s=[32, 32, 64, 64, 96, 96, 128, 128, 160, 160, 192, 192, 224, 224, 256, 256] K=32 zs_dim=0
+[fast] val images = 5000
+[fast] 640/5000 …
+[fast] 1280/5000 …
+[fast] 1920/5000 …
+[fast] 2560/5000 …
+[fast] 3200/5000 …
+[fast] 3840/5000 …
+[fast] 4480/5000 …
+[fast] step1 cum_z= 32 PSNR=18.692 L1_255=20.482 rFID=170.867
+[fast] step2 cum_z= 32 PSNR=18.787 L1_255=20.202 rFID=164.512
+[fast] step3 cum_z= 64 PSNR=20.075 L1_255=17.279 rFID=145.869
+[fast] step4 cum_z= 64 PSNR=20.188 L1_255=17.033 rFID=141.412
+[fast] step5 cum_z= 96 PSNR=20.967 L1_255=15.587 rFID=127.375
+[fast] step6 cum_z= 96 PSNR=21.056 L1_255=15.417 rFID=125.473
+[fast] step7 cum_z=128 PSNR=21.586 L1_255=14.535 rFID=114.449
+[fast] step8 cum_z=128 PSNR=21.655 L1_255=14.415 rFID=113.650
+[fast] step9 cum_z=160 PSNR=22.042 L1_255=13.805 rFID=104.404
+[fast] step10 cum_z=160 PSNR=22.092 L1_255=13.723 rFID=103.628
+[fast] step11 cum_z=192 PSNR=22.384 L1_255=13.288 rFID=95.848
+[fast] step12 cum_z=192 PSNR=22.424 L1_255=13.227 rFID=95.193
+[fast] step13 cum_z=224 PSNR=22.643 L1_255=12.909 rFID=88.781
+[fast] step14 cum_z=224 PSNR=22.672 L1_255=12.872 rFID=88.879
+[fast] step15 cum_z=256 PSNR=22.754 L1_255=12.725 rFID=87.750
+[fast] step16 cum_z=256 PSNR=22.766 L1_255=12.712 rFID=87.440
+[fast] -> /root/autodl-tmp/v20_224/eval/s8nested16_rfid.json

@@ -1,0 +1,39 @@
+--- model_v2_linattn.py.bak_s8nested_20261203	2026-12-03 09:25:06.279926945 +0800
++++ model_v2_linattn.py	2026-12-03 09:25:06.335926249 +0800
+@@ -1593,6 +1593,14 @@
+         self.fsq = self._build_fsq(cfg)
+         self.fsq_cls = int(getattr(cfg, "fsq_cls", 1))
+         self.fsq_groups = int(getattr(cfg, "fsq_groups", 0))
++        # 嵌套臂「每组码循环次数」（2026-12-03）: 解码步数 T 须 = G × 循环数,
++        # 由 --dec_steps 条目数推断（T=16, G=8 ⇒ 每组 32 码连续循环 2 次; T=G ⇒ 1）
++        _nest_rep = 1
++        _dsl = [x for x in str(getattr(cfg, "dec_steps", "") or "").split(",")
++                if x.strip()]
++        if self.fsq_groups > 0 and _dsl and len(_dsl) % self.fsq_groups == 0:
++            _nest_rep = max(1, len(_dsl) // self.fsq_groups)
++        self._nest_repeat = int(_nest_rep)
+         self._nested_prefixes = None        # 嵌套臂: quantize_code 缓存的每步前缀
+         self.fsq_cls_mod = None
+         if self.fsq is not None and self.fsq_groups > 0 and self.fsq_cls:
+@@ -1741,7 +1749,8 @@
+         return z_cls, z_s
+ 
+     def quant_prefixes(self, z_cls: Tensor, z_s: Tensor):
+-        """嵌套 FSQ: 返回 [(z_cls_q, z_s_t)] for t=1..G（`fsq_groups=G`）。
++        """嵌套 FSQ: 返回 [(z_cls_q, z_s_t)], T = G × 循环数（`fsq_groups=G`; 循环数由
++        `dec_steps` 条目数推断, 每组码连续循环 `_nest_repeat` 步, =1 时旧行为逐位不变）。
+ 
+         第 t 个元素 = 把 48 维码字里**第 t 组之后**的组置零后经同一个 `up` 投影:
+             u = down(z_s) → zh=half·tanh(u) → q=round(zh)/half → STE
+@@ -1762,8 +1771,10 @@
+         else:
+             zcq = z_cls
+         ones = torch.ones_like(q_st)
++        rep = max(1, int(getattr(self, "_nest_repeat", 1)))
+         out = []
+-        for t in range(1, g + 1):
++        for si in range(g * rep):
++            t = min(si // rep + 1, g)      # 每组码连续重复 rep 步
+             keep = ones.clone()
+             keep[..., t * gs:] = 0.0
+             out.append((zcq, self.fsq.up(q_st * keep)))

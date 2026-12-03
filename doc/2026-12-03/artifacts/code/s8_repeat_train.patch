@@ -1,0 +1,21 @@
+--- train_linattn.py.bak_s8nested_20261203	2026-12-03 09:25:06.359925951 +0800
++++ train_linattn.py	2026-12-03 09:25:06.359925951 +0800
+@@ -1032,12 +1032,14 @@
+             _per = float(model.fsq.bits_per_token) / _g
+             _codes = pc["fsq_codes_per_image"]
+             _steps = len(model.decoder.steps) if model.recurrent else 1
+-            assert _steps == _g, \
+-                f"嵌套 FSQ 要求解码步数 T={_steps} == fsq_groups={_g}"
++            _rep = max(1, int(getattr(model, "_nest_repeat", 1)))
++            assert _steps == _g * _rep, \
++                f"嵌套 FSQ 要求解码步数 T={_steps} == fsq_groups={_g} × 循环数={_rep}"
+             _p(f"[fsq-nested] groups={_g} 组大小={model.fsq.nest_group_size}维 "
+-                  f"每步新增码数={cfg.num_specials} 每步信息={cfg.num_specials * _per:.1f} bit "
++                  f"每组循环×{_rep} ⇒ T={_steps} 步 每步新增码数={cfg.num_specials}"
++                  f"（重复步不新增） 每组信息={cfg.num_specials * _per:.1f} bit "
+                   f"末步总码数={_codes} 末步信息={pc['fsq_bits_per_image']:.1f} bit "
+-                  f"({_g} 步 × {cfg.num_specials} 码; z_cls 单组 {_per:.1f} bit 常驻)",
++                  f"({_g} 组 × {_rep} 次 × {cfg.num_specials} 码; z_cls 单组 {_per:.1f} bit 常驻)",
+                   flush=True)
+     if repa_teacher is not None:
+         _p(f"[repa] teacher={getattr(args, 'repa_ckpt', '')} "

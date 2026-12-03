@@ -1,0 +1,23 @@
+--- fast_rfid.py.bak_s8nested_20261203	2026-12-03 09:25:06.371925802 +0800
++++ fast_rfid.py	2026-12-03 09:25:06.371925802 +0800
+@@ -157,12 +157,16 @@
+     if nested_g > 0 and getattr(model, "fsq", None) is not None:
+         per_code_bits = float(model.fsq.bits_per_token) / nested_g
+         cls_bits = per_code_bits if int(getattr(cfg, "fsq_cls", 1)) else 0.0
+-        codes_cum = [(t + 1) * int(cfg.num_specials)
+-                     + (1 if int(getattr(cfg, "fsq_cls", 1)) else 0) for t in range(T)]
++        # 每组码循环次数（2026-12-03）: T = G × 循环数, 组号 = t//rep + 1
++        _rep = max(1, T // nested_g)
++        assert T == nested_g * _rep, (T, nested_g)
++        _grp = [min(t // _rep + 1, nested_g) for t in range(T)]
++        codes_cum = [gg * int(cfg.num_specials)
++                     + (1 if int(getattr(cfg, "fsq_cls", 1)) else 0) for gg in _grp]
+         bits_cum = [c * per_code_bits + (0.0 if int(getattr(cfg, "fsq_cls", 1)) else 0.0)
+                     for c in codes_cum]
+-        cum_z = [(t + 1) * int(cfg.num_specials) for t in range(T)]
+-        print(f"[fast] 嵌套 FSQ: groups={nested_g} 每步+{cfg.num_specials}码 "
++        cum_z = [gg * int(cfg.num_specials) for gg in _grp]
++        print(f"[fast] 嵌套 FSQ: groups={nested_g} 循环×{_rep} 每步+{cfg.num_specials}码 "
+               f"codes={codes_cum} bits={[round(b,1) for b in bits_cum]} "
+               f"(z_cls {'量化' if cls_bits else '不量化'})", flush=True)
+     print(f"[fast] ckpt={args.ckpt}\n  recurrent={recurrent} T={T} cum_z_s={cum_z} "
