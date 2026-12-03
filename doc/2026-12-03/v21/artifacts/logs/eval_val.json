@@ -1,0 +1,13 @@
+{
+ "n_images": 5000,
+ "l1_norm": 0.2144556177854538,
+ "psnr": 23.003162887573243,
+ "ssim": 0.6169278149604798,
+ "psnr_mean_image_baseline": 11.806126669311524,
+ "psnr_patch_dc_baseline": 18.447638876342772,
+ "pred_clamped_to_01": true,
+ "psnr_gain_over_patch_dc": 4.555524011230471,
+ "step": 5501,
+ "epoch": 3,
+ "split": "val"
+}
