@@ -1,0 +1,58 @@
+--- fast_rfid.py.bak_train_eval_20261203	2026-12-03 15:42:33.977051654 +0800
++++ fast_rfid.py	2026-12-03 15:42:33.977051654 +0800
+@@ -43,7 +43,7 @@
+ from pytorch_fid.fid_score import calculate_frechet_distance  # noqa: E402
+ from pytorch_fid.inception import InceptionV3                # noqa: E402
+ 
+-from data_linattn import build_datasets                      # noqa: E402
++from data_linattn import build_datasets, build_transform      # noqa: E402
+ from metrics_linattn import psnr                             # noqa: E402
+ from model_v2_linattn import (IMAGENET_MEAN, IMAGENET_STD,   # noqa: E402
+                               LinAttnConfig, SRPhase1LinAttn,
+@@ -73,6 +73,9 @@
+     ap.add_argument("--data_dir", default="/root/autodl-tmp/datasets/imagenet100")
+     ap.add_argument("--img_size", type=int, default=448)
+     ap.add_argument("--val_per_class", type=int, default=50)
++    ap.add_argument("--split", default="val", choices=["val", "train"],
++                    help="val=确定性 val（默认, 逐位不变）| train=从训练划分抽样"
++                         "（每类前 val_per_class 张, 用 val 变换评测, 与 val 同口径）")
+     ap.add_argument("--num_images", type=int, default=0)
+     ap.add_argument("--batch_size", type=int, default=64)
+     ap.add_argument("--num_workers", type=int, default=8)
+@@ -172,13 +175,25 @@
+     print(f"[fast] ckpt={args.ckpt}\n  recurrent={recurrent} T={T} cum_z_s={cum_z} "
+           f"K={cfg.num_specials} zs_dim={getattr(cfg,'zs_dim',0)}", flush=True)
+ 
+-    _, va = build_datasets(args.data_dir, args.img_size, args.val_per_class)
++    tr_ds, va_ds = build_datasets(args.data_dir, args.img_size, args.val_per_class)
++    if args.split == "train":
++        # 训练划分抽样（每类前 val_per_class 张, 确定性）; 用 val 变换 ⇒ 与 val 臂
++        # 同评测口径, 唯一差别是"图像身份"(train vs val)
++        tr_ds.transform = build_transform(args.img_size, False)
++        _cnt, _idx = {}, []
++        for _i, (_p, _c) in enumerate(tr_ds.items):
++            if _cnt.get(_c, 0) < args.val_per_class:
++                _idx.append(_i)
++                _cnt[_c] = _cnt.get(_c, 0) + 1
++        va = torch.utils.data.Subset(tr_ds, _idx)
++    else:
++        va = va_ds
+     if args.num_images > 0:
+         va = torch.utils.data.Subset(va, list(range(min(args.num_images, len(va)))))
+     dl = torch.utils.data.DataLoader(va, batch_size=args.batch_size, shuffle=False,
+                                      drop_last=False, num_workers=args.num_workers,
+                                      pin_memory=False)
+-    print(f"[fast] val images = {len(va)}", flush=True)
++    print(f"[fast] {args.split} images = {len(va)}", flush=True)
+ 
+     inc = InceptionV3([3], resize_input=True, normalize_input=True).to(dev).eval()
+     for p in inc.parameters():
+@@ -302,7 +317,7 @@
+         print(line, flush=True)
+ 
+     res = {
+-        "ckpt": args.ckpt, "tag": args.tag, "n_images": n,
++        "ckpt": args.ckpt, "tag": args.tag, "split": args.split, "n_images": n,
+         "K": cfg.num_specials, "zs_dim": int(getattr(cfg, "zs_dim", 0) or cfg.enc_dim),
+         "recurrent": bool(recurrent), "T": T, "cum_z_s": cum_z,
+         "img_size": int(cfg.img_size), "patch": int(cfg.patch),

@@ -3,7 +3,7 @@
 - **实验日期**：2026-12-03 09:28 起微调（2 ep / 3,802 步）→ **14:30:21 训练结束（wall 301.2 min）** → 14:35–14:52 逐 step rFID（n=5,000，一次前向出 16 个嵌套档位）
 - **起点**：`/root/autodl-tmp/v20_224/s6nested/ckpt_best.pt`（s6-nested：8 步 × 32 码，末步 257 码/4,103.2 bit，rFID **91.291** / PSNR **22.548 dB**）
 - **远端机器**：4×MTT S4000 48GB，DDP4（MCCL），torch 2.11 + torch_musa 2.11.4，bf16，`SDPA_BACKEND=math`
-- **配套产物**：`artifacts/results/s8nested16_rfid.json`、`s8nested16_args.json`、`s6nested_rfid.json`、`artifacts/logs/s8nested16.log`、`s8nested16_eval.log`、`verify_s8.log`、`artifacts/code/`、`artifacts/figs/fig_s8nested16_vs_s6.png`
+- **配套产物**：`artifacts/results/s8nested16_rfid.json`、`s8nested16_args.json`、`s6nested_rfid.json`、`artifacts/logs/s8nested16.log`、`s8nested16_eval.log`、`s8nested16_rfid_train.json`、`s6nested_rfid_train.json`、`s8nested16_args.json`、`artifacts/logs/s8nested16.log`、`s8nested16_eval.log`、`s8nested16_eval_train.log`、`s6nested_eval_train.log`、`verify_s8.log`、`artifacts/code/`、`artifacts/figs/fig_s8nested16_vs_s6.png`
 
 ---
 
@@ -11,6 +11,7 @@
 
 - **设计**：把 s6 的「每步新增 32 个 FSQ 码、共 8 步」改成「**每组 32 码连续循环 2 次、共 16 步**」：`dec_steps = 1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8` ⇒ 第 2i-1 / 2i 步读**完全相同的前缀**（前 i 组码），第二次靠循环 carry 做 refinement。**码率完全不变**（末步仍 257 码 = 4,103.2 bit/图），只把解码算力 ×2；ckpt 无任何形状变化（`missing=[] unexpected=[]`）。
 - **主结果（n=5,000）**：末步 **rFID = 87.440**（s6 91.291，**−3.851 / −4.2%**）、**PSNR = 22.766 dB**（s6 22.548，**+0.218 dB**）、L1/255 = 12.712（s6 13.017）。训练期 val：ep1 **22.46 dB / SSIM 0.5900** → ep2 **22.77 / 0.6025**。
+- **训练集抽样（2026-12-03 15:40 补测）**：从训练划分抽 5,000 张（每类前 50 张，与 val 同变换/同协议）⇒ 末步 rFID **88.639** / PSNR **22.835 dB**（val 87.440 / 22.766）；**train 并不比 val 好**（rFID +1.4%、PSNR +0.07 dB）⇒ 无过拟合、val 数字有代表性。
 - **"第二次访问"本身的净贡献很小**：同码数下第 2 次 vs 第 1 次，末组 rFID **87.750 → 87.440（−0.35%）**、PSNR **22.754 → 22.766（+0.012 dB）**；低码数档（g=1）才有较明显收益（rFID −3.7%、PSNR +0.095 dB），且随码数增加逐档衰减（g=7 甚至 rFID 微升 +0.11%）。
 - **结论**：把**确定性** refinement 步数从 8 加到 16，只买到 **−4.2% rFID / +0.22 dB PSNR**；且增益主要来自「多 2 ep 微调」，而不是第二次循环。这与"模糊=确定性点估计在 per-image L1 下的后验均值塌缩"的理论一致：**更多确定性迭代只会更贴合条件均值（PSNR/L1 改善），不会生成缺失的纹理统计（rFID 几乎不动）**。要跨过与 FlexTok 的 ~81× rFID 差距，仍然必须换**生成式（随机）解码器**，而不是继续加迭代。
 - **独立验证**：`verify_repeat_causal.py`（CPU-only）**24/24 PASS**（重复步同前缀、二次输出≠复制、组级/前缀级因果、梯度全通、`rep=1` 向后兼容）。
@@ -66,6 +67,7 @@
 - 训练期 val（5,000 张，末步）：ep1 **l1=0.2305 / PSNR 22.46 dB / SSIM 0.5900**；ep2 **l1=0.2207 / PSNR 22.77 dB / SSIM 0.6025**（best）。
 - wall：**301.2 min**（含两次 ~43 min 的 5,000 张 val）；best ckpt 按 val PSNR 选。
 - 逐 step rFID 评测：`fast_rfid.py`（5000 张，batch 64，bf16，单卡），14:35→14:52 ≈ **17 min**（s6 为 7.2 min）。
+- 训练集抽样评测（15:40–15:56，两块 GPU 并行）：`fast_rfid.py --split train`（每类前 50 张，与 val 同变换/同协议），s8 ≈ 17 min、s6 ≈ 9 min。
 
 ---
 
@@ -114,6 +116,27 @@
 
 ⇒ 同 4k bit 档：我们 PSNR 高 **+5.07 dB**，rFID 差 **81×**（s6 时是 85×）。
 
+### 4.1 训练集抽样 vs 验证集（n=5,000，同口径；2026-12-03 补测）
+
+用 `fast_rfid.py --split train`（本次新增）从**训练划分**按「每类前 50 张」确定性抽 5,000 张，**用与 val 完全相同的 val 变换（Resize 256 + CenterCrop 224）和 rFID 协议**评测（s8/s6 的训练集只包含这些图的其他随机裁剪视角，center-crop 视角均未参与训练）。
+
+| 组 g | 码数 | s8 val rFID | s8 train rFID | ΔrFID | s8 val PSNR | s8 train PSNR | ΔPSNR |
+|---|---|---|---|---|---|---|---|
+| 1 | 33 | 164.512 | 167.473 | +2.961 | 18.787 | 18.846 | +0.059 |
+| 2 | 65 | 141.412 | 143.324 | +1.912 | 20.188 | 20.244 | +0.056 |
+| 3 | 97 | 125.473 | 126.145 | +0.671 | 21.056 | 21.115 | +0.059 |
+| 4 | 129 | 113.650 | 114.251 | +0.602 | 21.655 | 21.712 | +0.057 |
+| 5 | 161 | 103.628 | 105.007 | +1.379 | 22.092 | 22.155 | +0.063 |
+| 6 | 193 | 95.193 | 96.481 | +1.288 | 22.424 | 22.492 | +0.067 |
+| 7 | 225 | 88.879 | 90.405 | +1.526 | 22.672 | 22.741 | +0.069 |
+| 8 | 257 | **87.440** | **88.639** | **+1.199 (+1.4%)** | **22.766** | **22.835** | **+0.069** |
+
+- **末步**：train rFID 88.639 / PSNR 22.835（val 87.440 / 22.766）⇒ rFID **+1.4%**、PSNR **+0.07 dB**；16 档差异在低码数档最大（+3.76 @33 码）并随码数收窄（+1.2 @257 码）。
+- **s6 对照**（同一份 5,000 张 train 抽样）：末步 val 91.291 → train 91.476（+0.185，+0.2%）、PSNR +0.069；8 档 ΔrFID +0.19–+3.10 ⇒ 与 s8 同型。
+- **s6→s8 的改进在两个集合上一致**：train 91.476→88.639（**−3.1%**）、val 91.291→87.440（−4.2%）⇒ 结论不是 val 特有。
+- **"第 2 次访问"也一致**：train 88.928→88.639（−0.33%）、val 87.750→87.440（−0.35%）。
+- 解读：训练集 rFID **没有更好**（反而略差 1–4%），说明 481.7M 参数的 L1 解码器**没有记住训练图**——它学的是条件均值，而条件均值对任何具体图都不是原图；这从另一侧支持"模糊是估计器性质、不是过拟合"的判断。train/val 的 ±1–4% 属于子集差异（train 抽每类前 50 张、val 抽类内等距 50 张）与采样噪声，不改变任何结论。
+
 ---
 
 ## 5. 分析
@@ -136,6 +159,7 @@
 5. **评测口径**：rFID 与 s6 完全同协议（同 val 5,000 张、同 InceptionV3 pool3 特征、同 Fréchet 实现）；与 FlexTok 仅作定量参照（224²/IN-100 vs 256²/IN-1k 等差异同 s6）。
 6. **代码改动默认行为不变**：`_nest_repeat=1` 时与 s6 逐位一致（verifier §8 实测：T=3、前缀 3 个、`Y_pix` 形状一致）。
 7. 评测 watcher 的收尾检查因一次瞬时 SSH 断连误报 `EVAL FAILED`，实际 `EVAL_RC=0` 且 JSON 已完整写出（见 `s8nested16_eval.log` 末行与 `s8nested16_rfid.json`），不影响结果。
+9. **训练集抽样评测口径（2026-12-03 补测）**：`--split train` 取训练划分每类**前** `val_per_class` 张（确定性），并强制用 val 变换（Resize 256 + CenterCrop 224）与 val 同 rFID 协议；与 val 的唯一差别是图像身份 ⇒ train/val 差异不是由增强或分辨率口径造成的。
 8. **更正（2026-12-03）**：§5.6 原"1 步 RF 判据"表述有误（1 步 Euler 数学上退化为条件均值），已更正为"4–8 步起才可能看到锐化"；理论推导见 `THEORY_diffusion_vs_deterministic_loop.md`。
 
 ---
@@ -145,6 +169,10 @@
 ```bash
 # 微调（4×MUSA，2 ep，301.2 min）
 bash /root/v20_224_run_s8nested16.sh
+# 训练集抽样对照（--split train：每类前 50 张，val 变换；s8 ~17 min / s6 ~9 min）
+python fast_rfid.py --ckpt /root/autodl-tmp/v20_224/s8nested16/ckpt_best.pt \
+  --out /root/autodl-tmp/v20_224/eval/s8nested16_rfid_train.json --tag s8nested16_train \
+  --img_size 224 --num_images 0 --batch_size 64 --amp 1 --split train
 # 逐 step rFID（一次前向出 16 档，n=5000，17 min）
 python fast_rfid.py --ckpt /root/autodl-tmp/v20_224/s8nested16/ckpt_best.pt \
   --out /root/autodl-tmp/v20_224/eval/s8nested16_rfid.json --tag s8nested16_full \
