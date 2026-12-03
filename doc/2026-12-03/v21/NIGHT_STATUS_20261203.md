@@ -81,3 +81,20 @@ setsid nohup bash /root/autodl-tmp/v20_224_chain_v21.sh > /root/autodl-tmp/v20_2
 # 若整条远程编排也需要重启：
 setsid nohup bash /root/autodl-tmp/v21_night_remote.sh > /root/autodl-tmp/v20_224/night_v21_remote.out 2>&1 &
 ```
+
+## 8. 本地换盘恢复记录（22:48 关机 → 23:10 恢复）
+
+- 22:48 按计划关机换盘（用户换装内置 2242 M.2）；22:55 开机后 `/home/linaro/dsh` 的 20G 卷未挂载，
+  表现为"工作区消失"（fstab 里该卷是 U 盘上的 `dsh-vol.img`，`nofail` 会静默跳过）。
+  **远端 v2.1 链全程不受影响**（远端自治，见 §0）。
+- 23:08 用户把旧 USB 盘重新插回（SanDisk SSD PLUS 480G，exfat UUID `DA5A-37F5`，未换盘、数据完好）；
+  23:08 / 23:09 分别挂起 `/mnt/usb0` 与 `/home/linaro/dsh`（loop0，20G 卷 4.2G 用 / 16G 空闲）；
+  fstab 未改，`mnt-usb0.mount`、`home-linaro-dsh.mount` 两个 systemd unit 均 active(mounted)。
+- 恢复后校验：v2.1 代码 md5 全部一致（model `1365a42a` / train `5276fef4` / fast_rfid `e681b562`）；
+  repo HEAD 仍为 `0a48c1a` 且无未提交改动；`dsh-qqbot` 已恢复（23:10 Bot ready）。
+- 内置 2242 M.2 仍**不被固件识别**：设备树里 `sata@fe210000/220000/230000`、
+  `pcie@fe160000/fe180000` 全是 `status=disabled`；内核 `CONFIG_OF_OVERLAY` 未开（无运行时 dtbo），
+  apt 源也没有 `u-boot-tools`/`kexec-tools`。要认这块盘只能改 boot 分区 p3 的 U-Boot FIT 内嵌 DTB
+  （有变砖风险，需备份 p3/p4 + recovery/串口兜底）⇒ 待用户在场合另议，今日继续用 USB 盘上的镜像卷。
+- 教训：镜像卷在 U 盘上时，**拔盘/换盘前必须先 `umount /home/linaro/dsh`**；`nofail` 的静默跳过
+  不等于数据丢失（卷本身完好，重新插盘即可挂回）。
