@@ -11,6 +11,9 @@
 #   6 ep、bs64/accum2、grad ckpt、lr 2e-4 cosine+8% warmup、wd 0.05、clip 1.0、
 #   bf16、像素 L1、val_batches 80。
 #   加固: 周期 ckpt(300 步) + 崩溃自动 resume(≤5 次从 ckpt_last.pt 续训)。
+#   --dec_grad_ckpt 0（★2026-12-04 事故修复: v2.1 下 checkpoint 重算路径在 MUSA/bf16
+#     + 热启动下反向梯度爆到 1e18~inf（全臂 skip=100%）, 关掉后 gn~0.2-1.4 正常;
+#     显存 29.4G/49G 仍够, 见 doc/2026-12-04/INCIDENT_v21_s2_gradckpt.md）
 set -u
 cd /root/AssocVTC_tok448
 ST=${ST:-/root/autodl-tmp/v20_224}
@@ -29,7 +32,7 @@ COMMON=(--data_dir /root/autodl-tmp/datasets/imagenet100 --output_dir "$ST/v21_s
   --pixel_hidden 1024
   --pe_type rope2d --rope_base 100 --rope_dim 0 --max_steps 64
   --dec_recurrent 1 --step_plan fixed --block 2 --dec_specials_carry 0
-  --dec_steps "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16" --dec_grad_ckpt 1
+  --dec_steps "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16" --dec_grad_ckpt 0
   --epochs "$EP" --batch_size 64 --accum_steps 2
   --lr 2e-4 --min_lr 1e-6 --weight_decay 0.05 --warmup_frac 0.08 --grad_clip 1.0
   --amp 1 --seed 0 --val_per_class 50 --val_batches 80 --log_interval 20

@@ -10,11 +10,14 @@
 #       T=8 步纯迭代, 步间不新增信息。
 #     · 模型/驱动文件名 model_v2_1.py / train_linattn_1.py; 运行目录 v21_s9;
 #       log/status 配套改名; 端口 30801+。
-#   其余逐项照旧: --dec_specials_carry 1、T=8（--block 4 --dec_steps 1..8 --dec_grad_ckpt 1）、
+#   其余逐项照旧: --dec_specials_carry 1、T=8（--block 4 --dec_steps 1..8 --dec_grad_ckpt 0）、
 #   --fsq 1 --fsq_groups 8 --fsq_levels 8,8,8,5,5,5 --fsq_cls 1 --fsq_flat 1、
 #   3 ep、bs64/accum2、lr 2e-4 cosine+8% warmup、wd 0.05、clip 1.0、bf16、像素 L1、
 #   val_batches 80。
 #   加固: 周期 ckpt(300 步) + 崩溃自动 resume(≤5 次从 ckpt_last.pt 续训)。
+#   --dec_grad_ckpt 0（★2026-12-04 事故修复: v2.1 下 checkpoint 重算路径在 MUSA/bf16
+#     + 热启动下反向梯度爆到 1e18~inf（全臂 skip=100%）, 关掉后 gn~0.2-1.4 正常;
+#     显存 29.4G/49G 仍够, 见 doc/2026-12-04/INCIDENT_v21_s2_gradckpt.md）
 set -u
 cd /root/AssocVTC_tok448
 ST=${ST:-/root/autodl-tmp/v20_224}
@@ -33,7 +36,7 @@ COMMON=(--data_dir /root/autodl-tmp/datasets/imagenet100 --output_dir "$ST/v21_s
   --pixel_hidden 1024
   --pe_type rope2d --rope_base 100 --rope_dim 0 --max_steps 64
   --dec_recurrent 1 --step_plan fixed --block 4 --dec_specials_carry 1
-  --dec_steps "1,2,3,4,5,6,7,8" --dec_grad_ckpt 1
+  --dec_steps "1,2,3,4,5,6,7,8" --dec_grad_ckpt 0
   --fsq 1 --fsq_groups 8 --fsq_levels 8,8,8,5,5,5 --fsq_cls 1 --fsq_flat 1
   --fsq_layout token6
   --epochs "$EP" --batch_size 64 --accum_steps 2
