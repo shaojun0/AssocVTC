@@ -38,6 +38,32 @@ NVMe `SKHynix_HFS512GDE9X084N`（476.9G）：
 - `/userdata`（30G/44G）、`/mnt/usb0`（U 盘 175G 可用）不受影响；dsh 工作区仍在 U 盘 loop 镜像上（4.2G），
   后续可选：把 loop 镜像搬到 NVMe（`/mnt/nvme` 或直接改成 /home 下的真实目录）。
 
+
+## 执行结果（2026-12-04 19:47 重启后）
+
+- 重启过程：19:45:06 调度 `sudo shutdown -r +2 "DSH: /home 已迁移到 NVMe，重启生效"`，19:47:06 优雅重启
+  （journal：`System is rebooting (DSH: /home 已迁移到 NVMe，重启生效)`）。**不是崩溃**：
+  会话被这次计划内重启打断，最后一条总结没来得及发出。
+- 开机自检日志 `/userdata/home_migration_check.log`：
+
+```
+===== 2026-12-04T19:47:41+08:00 boot check =====
+-- /home:        /dev/nvme0n1p1 ext4 rw,noatime
+-- /mnt/nvme:    /dev/nvme0n1p2 ext4 rw,noatime
+-- /home/linaro/dsh: /dev/loop0 ext4
+/dev/nvme0n1p1 ext4 196G 3.6G 191G 2% /home
+/dev/nvme0n1p2 ext4 272G 28K 269G 1% /mnt/nvme
+```
+
+- 数据校验（旧 eMMC home 用 `mount --bind / /mnt/oldroot` 的非递归视图对照，残留 loop 目录已排除）：
+  - 清单：旧 153,748 条目全部存在于新 home（新 home 仅多 `lost+found`、`.resized` 两个 fs 产物）；
+  - 内容：按路径排序确定性抽样 1,250 个文件，新旧 sha256 **完全一致**。
+- 服务恢复：`dsh web` 3080、`aurabot` 3085 正常监听；`systemd --user` 下 aurabot/dsh 系列单元自动拉起；
+  `nvme-home-postcheck.service` 开机执行后退出（oneshot，inactive 属正常）。
+- **eMMC 根仍占 8.6G**：旧 `/home`（4.28G，含 loop 迁移前残留的 `AssocVTC_push`/`openfish`）还在 eMMC 上作为回滚副本，
+  确认稳定后可删除释放（root 会降到约 4.3G）。
+- 远端 v2.1 训练链不受影响（本机重启不影响 AutoDL）：s2 step 1280/11406，loss 0.17，ETA ~12.9h。
+
 ## 备注：为什么不做真 root
 
 真 root 需要改 eMMC p3 里 FIT 内嵌 DTB 的 `root=PARTUUID=614e0000-0000` 并重算 FIT SHA256；
