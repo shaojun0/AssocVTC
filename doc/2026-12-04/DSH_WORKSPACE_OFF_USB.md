@@ -33,3 +33,26 @@
 - 遗留脚本/文档里出现过 `/mnt/usb0` 路径的（`srdiff_fetch/fetch_all.sh`、`prompt_synth/*.py`、`openfish/.private/README.md`、
   `_dsh_egress/tool-usage.json` 等十余处），拔盘后如果要跑这些脚本需改路径；当前没有进程占用该盘。
 - 旧 U 盘镜像 `dsh-vol.img` 保留在这次搬完时的状态，作为一次性冷备份（之后不再更新）。
+
+## 附：20:12 的「非正常重启」记录
+
+时间线（`journalctl` / `last -x`）：
+
+| 时间 | 事件 |
+|---|---|
+| 20:07:24 | 按计划重启，20:07:58 自检通过：`/home`=nvme0n1p1、工作区=NVMe 真实目录、`udisksctl power-off /dev/sda` 成功（U 盘可拔） |
+| 20:12:09 | **短按电源键** → Enter suspend（`power-key.sh: Prepare to suspend`） |
+| 20:12:27 | 再按电源键，**按住 3 秒** → 20:12:30 `Power key long press (3s)` → `Prepare to power off`（脚本里就是 `poweroff`） |
+| 20:12:41 | 重新开机；20:12:43 根分区 `EXT4-fs (mmcblk2p6): recovery complete`（journal 回放） |
+
+结论：不是崩溃，是**电源键长按触发的强制关机路径**（且在刚唤醒/挂起切换的瞬间，systemd 没来得及干净卸载）。
+
+检查结果（20:14）：
+
+- 4 个文件系统 `tune2fs` 状态均为 **clean**（root / /home / /mnt/nvme / /userdata）；
+- 仅 eMMC 根走了 journal 恢复，`/lost+found` 为空（无孤儿文件）；`/home`、`/mnt/nvme`、`/userdata` 干净挂载无恢复；
+- journald 的 `system.journal`、`user-1000.journal` 被标记 unclean 后重命名替换（只影响旧日志文件，无数据影响）；
+- 工作区 `git fsck` 通过、0 个未提交项；`doc/2026-12-04/` 下文档齐全；dsh web 3080 / aurabot 3085 正常；
+- U 盘已不在系统中（`/dev/sda` 不存在，仅 USB Hub/HID）。
+
+经验：正常关机用 `sudo shutdown -h now`；短按电源键是挂起、长按 3 秒是强制关机，换盘/拔 USB 不需要关机。
