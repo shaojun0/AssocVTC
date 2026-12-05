@@ -36,7 +36,10 @@ SLOG=$(get SLOG_TAIL)
 
 [ -z "${VERDICT:-}" ] && VERDICT=UNKNOWN
 # 进度显示: s2/s9 总步数不同
-TOTAL="-"; [ "$STAGE" = "v21_s2" ] && TOTAL=11406; [ "$STAGE" = "v21_s9" ] && TOTAL="?"
+TOTAL="-"; [ "$STAGE" = "v21_s2" ] && TOTAL=11406
+STEPTOT=$(echo "${SLOG:-}" | sed -n 's/.*step [0-9]*\/\([0-9]*\).*/\1/p')
+[ -n "${STEPTOT:-}" ] && TOTAL=$STEPTOT
+case "${BEST:-}" in -*e+09|-1000000000*) BEST="-" ;; esac
 line="[$NOW] $VERDICT  stage=${STAGE:-?}"
 [ -n "${STEP:-}" ] && [ "$STEP" != "None" ] && line="$line step=${STEP}/${TOTAL} ep=${EPOCH} loss=${LOSS} best_psnr=${BEST}"
 [ "$VERDICT" = "DONE" ] || [ "$VERDICT" = "FAILED" ] || line="$line eta=${ETA}h"
