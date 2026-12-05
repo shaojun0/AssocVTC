@@ -1,0 +1,31 @@
+{
+ "ckpt": "/root/autodl-tmp/v20_224/v21_s1/ckpt_best.pt",
+ "tag": "v21_s1_best",
+ "split": "val",
+ "n_images": 5000,
+ "K": 32,
+ "zs_dim": 1248,
+ "recurrent": true,
+ "T": 1,
+ "cum_z_s": [
+  32
+ ],
+ "img_size": 224,
+ "patch": 16,
+ "model_ver": "v2.1",
+ "pe_type": "rope2d",
+ "fsq_layout": "groups48",
+ "rfid_protocol": "FID-InceptionV3 pool3 2048d, resize299, [0,1]->[-1,1], uint8-quantized in-memory (pytorch-fid equivalent)",
+ "vae_roundtrip": false,
+ "teacher_vae": null,
+ "per_step": {
+  "1": {
+   "step": 1,
+   "cum_z_s": 32,
+   "values": 39936,
+   "psnr": 32.364810546875,
+   "l1_255": 4.661914789840579,
+   "rfid": 9.025964166526762
+  }
+ }
+}
