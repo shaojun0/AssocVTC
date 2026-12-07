@@ -1,13 +1,18 @@
 #!/bin/bash
-# ── v21_s9g48k: 48h 对抗训练续跑, 数据换成完整 ImageNet-1K (1000 类) ──────────
+# ── v21_s9g48k2: 48h 对抗训练续跑, IN-1K 全量 + 解码循环 T=4→2 ────────────────
 # 2026-12-07 用户指定: 「继续训练 48 小时对抗，数据看看这次能不能使用 imagenet-1k」
-#                     「为了兼顾速度，这次改成循环 2 次」(= 数据集完整过 2 遍)
+#                     「为了兼顾速度，这次改成循环 2 次」
+#   ★2026-12-07 11:30 用户澄清: "循环 2 次" = **解码循环 T 从 4 次改 2 次**
+#     (mem 256×d + patch 196×d → 输出 → 回灌输入, 这个循环跑 2 次而不是 4 次),
+#     不是 epoch 数。⇒ --dec_steps 1,2。数据仍完整过 2 遍只是自然结果；
+#     实测 per-step rFID: T=2 本来就最优 (新 val 61.32 vs T=4 62.34) ⇒ 又快又准。
 #
 # 与 s9gan4 (36h, IN-100 19ep, rFID 65.996) 的差异 **只有 3 处**:
 #   1) 数据: IN-100 (121,689 img / 100 类) → ImageNet-1K train (1,281,167 img / 1000 类),
 #      验证集换成 IN-1K **官方 val** (50,000, 每类 50 张, 无泄漏 —— 旧 IN-100 的 5k val
 #      是从 train 池等距抽的, 换 IN-1K 训练后会被训练集覆盖 ⇒ 必须换干净 val)
-#   2) 时长: 36h → 48h (2 个 epoch: 2×20,018 = 40,036 步, 按 17.8 img/s ≈ 3.65s/步 ≈ 40.5h,
+#   2) 解码步数: T=4 → T=2 (--dec_steps 1,2), 每步计算量约减半;
+#      时长: T=2 实测 32 img/s (2.0s/步) ⇒ 4 ep = 80,072 步 ≈ 44.5h, 填满 48h;
 #      剩余时间用于 val/探针/末评; 若吞吐低于预期以 --time_budget_h 兜底)
 #   3) 起点/调度: 不再 resume 旧优化器状态, 而是 --init_from s9gan4/ckpt_last.pt 起
 #      新阶段 (2 epoch 的 cosine 从头算, lr 2.5e-5 → 5e-7), 否则旧 schedule 已在
@@ -24,21 +29,22 @@ DATA=${DATA:-/root/autodl-tmp/datasets/imagenet1k_256}
 MODE=${SMOKE:-0}
 if [ "$MODE" = "1" ]; then
   TAG=${TAG:-s48h_smoke}
-  OUT=${OUT:-$ST/v21_s9g48k_smoke}
+  OUT=${OUT:-$ST/v21_s9g48k2_smoke}
   TB_H=${TB_H:-0.10}          # ~6 min（--smoke 自带 limit=512 小数据）
   EP=${EP:-2}
-  LOG=$ST/v21_s9g48k_smoke.log
+  LOG=$ST/s9g48k2_smoke.log
 else
-  TAG=${TAG:-s9g48k}
-  OUT=${OUT:-$ST/v21_s9g48k}
-  TB_H=${TB_H:-47.0}          # 训练上限 47h（+末评 ≈ 1h ⇒ 总 ~48h）
-  EP=${EP:-2}                 # 用户指定"循环 2 次"
-  LOG=$ST/v21_s9g48k.log
+  TAG=${TAG:-s9g48k2}
+  OUT=${OUT:-$ST/v21_s9g48k2}
+  TB_H=${TB_H:-47.5}          # 训练上限 47.5h（+末评 ≈ 0.5h ⇒ 总 ~48h）
+  EP=${EP:-4}                 # T=2 实测 32 img/s ⇒ 4 ep = 80,072 步 ≈ 44.5h, 填满 48h
+  LOG=$ST/s9g48k2.log
 fi
 LR=${LR:-2.5e-5}
 DLR=${DLR:-5e-5}
 GW=${GW:-0.8}
 PW=${PW:-0.05}
+DEC_STEPS=${DEC_STEPS:-1,2}  # ★用户指定 T=4 → T=2 (循环 2 次)
 BATCH=${BATCH:-64}            # 全局等效批量（每卡 micro = BATCH/(accum×world)）
 #  ★冒烟实测 (2026-12-07): batch 128 ⇒ micro 16/卡, VRAM 40.2G/49G 且只有 12 img/s
 #   (比 batch 64 的 17.8 img/s 更慢, 且探针并发易 OOM) ⇒ 正式跑用 64
@@ -75,7 +81,7 @@ COMMON=(--data_dir "$DATA/train" --val_dir "$DATA/val" --output_dir "$OUT"
   --pixel_hidden 1024
   --pe_type rope2d --rope_base 100 --rope_dim 0 --max_steps 64
   --dec_recurrent 1 --step_plan fixed --block 4 --dec_specials_carry 1
-  --dec_steps "1,2,3,4" --dec_grad_ckpt 0
+  --dec_steps "$DEC_STEPS" --dec_grad_ckpt 0
   --fsq 1 --fsq_groups 8 --fsq_levels 8,8,8,5,5,5 --fsq_cls 1 --fsq_flat 1
   --fsq_layout token6
   --epochs "$EP" --batch_size "$BATCH" --accum_steps "$ACCUM"
@@ -145,7 +151,7 @@ if [ "$RC" -ne 0 ]; then
 fi
 
 # ── 末次 rFID: 5k (与探针/旧口径同) + 10k (更紧的置信区间) ────────────────────
-if [ "$MODE" = "0" ] && [ -f "$OUT/ckpt_last.pt" ]; then
+if [ "$MODE" = "0" ] && [ "${SKIP_FINAL:-0}" != "1" ] && [ -f "$OUT/ckpt_last.pt" ]; then
   echo "[$TAG] train done $(date -Is), final eval start" >> "$STATUS"
   MUSA_VISIBLE_DEVICES=0 timeout 3600 python fast_rfid_1_gan.py \
     --ckpt "$OUT/ckpt_last.pt" --out "$OUT/probes/final_last.json" \

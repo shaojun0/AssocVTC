@@ -82,3 +82,27 @@
 - 数据：`/root/autodl-tmp/datasets/imagenet1k_256/{train,val}`（+ 抓取/转换脚本 `in1k_fetch_convert.sh`）
 - 运行：`/root/autodl-tmp/v20_224/v21_s9g48k/`（ckpt/status/probes/snaps/args.json）
 代码快照见 `tools/v21_s9g48k/`；结果另见 `RESULT_s9g48k_*.md`（跑完后补）
+
+## 7. 2026-12-07 11:41 更正启动：循环 = 解码步 T，不是 epoch（T=4→2）
+
+11:30 用户澄清：「循环 2 次」指**解码循环**——mem `256×6` + patch `196×d` → 输出
+`256×d + patch` → 回灌作下一步输入，这个循环原来跑 4 次，现在跑 2 次（`--dec_steps 1,2`）。
+不是 epoch 数。据此 11:41 重新启动（T=4 版只跑了 1,150 步，已作废并归档）：
+
+| 项 | T=4 版（作废）| **T=2 版（当前）** |
+|---|---|---|
+| 解码步数 | `--dec_steps 1,2,3,4` | **`--dec_steps 1,2`**（每步仍读满 257 码 = 4,103.2 bit/图 常驻，步间不新增信息）|
+| 实测吞吐 | 20.4 img/s（3.1s/步）| **31.4 img/s（2.0s/步）** |
+| VRAM | 25.3G | **18.5G** |
+| 48h 内循环数 | 2 ep = 40,036 步（22h 就跑完）| **4 ep = 80,072 步 ≈ 45.3h**（填满 48h）|
+| 起点 | 今早 s9gan4/ckpt_last.pt（step 36,300, ep20, best_psnr 23.957）| 同 |
+| init_from | missing=[] unexpected=[] | missing=[] unexpected=[]（权重与 T 无关，干净热启）|
+
+**为什么 T=2 不亏质量**：同一 ckpt 在新 val 5k 上的逐步 rFID 是
+T=2 **61.320** < T=4 62.341（PSNR 24.047 vs 24.066，几乎不变）——T=2 本来就是最优截断点，
+所以「减半计算 + 更优 FID」两头都占。本轮**对照基线 = 61.32（T=2）**。
+
+- 时间线：2026-12-07 11:41 启动，ETA ≈45.3h ⇒ 训练约 12-09 09:00 结束，末评 5k+10k 后 ≈10:00
+- 调度：4 ep 总 80,072 步，cosine lr 2.5e-5 → 5e-7，warmup 800 步；GAN 从 2%（步 1,601）启用、ramp 到 5%
+- 加固：每 500 步原子 ckpt、崩溃自动 resume ≤5、日志停更 1800s 看门狗、探针快照最多留 4 个
+- 归档：`s9g48k_T4aborted.log` / `status_s9g48k_T4aborted`（T=4 版 1,150 步的记录）
