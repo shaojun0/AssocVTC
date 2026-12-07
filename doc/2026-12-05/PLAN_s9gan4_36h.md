@@ -95,6 +95,9 @@ D 更新（每优化步一次）: 0.5·[relu(1−D(y)) + relu(1+D(ŷ_t))] 的均
 
 ## 7. 当前状态（启动记录）
 
+> **已结束（2026-12-07 08:30）**：结果见 [2026-12-07/RESULT_s9gan4_36h.md](../2026-12-07/RESULT_s9gan4_36h.md)，
+> 最终 step 36,300 ⇒ T=4 末步 rFID **65.996**（基线 84.825）/ PSNR 23.970；T=2 截断 rFID 65.272。
+
 - 19:16:45 wrapper 启动，`--init_from v21_s9/ckpt_best.pt`（missing=[] unexpected=[]，严格干净）。
 - 20:16 时点：step 1140/39921，loss 0.19–0.25，gn 0.6–0.9，vram 25.3G，
   `gan(λ≈0.0009 r≈0.01 adv≈1.5 d_real≈1.5 d_fake≈−1.8 acc_f=0.00)`（λ 仍在 ramp 前段）。

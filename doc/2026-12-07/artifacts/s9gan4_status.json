@@ -1,0 +1,26 @@
+{
+ "step": 36460,
+ "epoch": 20,
+ "loss": 0.1682,
+ "recon": 0.16686,
+ "lr": 2.132616251417617e-06,
+ "grad_norm": 0.2723,
+ "skipped": 2,
+ "T": 4,
+ "img_per_s": 17.8,
+ "elapsed_min": 673.38,
+ "eta_h": 3.45,
+ "vram_gb": 25.36,
+ "gan_lam": 0.000567,
+ "adv": 3.3272,
+ "lam_ratio": 0.001,
+ "d": {
+  "d_loss": 0.0,
+  "d_real": 5.439,
+  "d_fake": -3.327,
+  "acc_real": 1.0,
+  "acc_fake": 0.0
+ },
+ "best_psnr": 23.957052954101563,
+ "running": true
+}
