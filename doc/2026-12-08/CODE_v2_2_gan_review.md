@@ -4,6 +4,8 @@
 > 「对抗」全部在训练脚本 `tools/v21_s9g48k/train_linattn_1_gan.py` 里，模型本身没有 GAN 结构。
 > 这份快照就是训练机上正在跑 48h 实验（s9g48k2）的那两份文件原样（仅改 import 与加注释头）。
 
+> 人工审核/学习版（15 项主体逻辑清单 + 逐字代码摘录 + diff）见 [`review/README.md`](review/README.md)。
+
 ## 1. 文件清单
 
 | 仓库路径 | 来源（训练机） | 说明 |

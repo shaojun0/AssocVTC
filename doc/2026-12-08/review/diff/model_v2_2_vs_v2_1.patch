@@ -1,0 +1,51 @@
+diff --git a/model_v2_1.py b/model_v2_2.py
+index 3efe579..b9f2013 100644
+--- a/model_v2_1.py
++++ b/model_v2_2.py
+@@ -1,3 +1,22 @@
++# ═════════════════════════════════════════════════════════════════════════════
++# model_v2_2.py — v2.1 的「单步 FSQ + 对抗」变体（2026-12-08 代码快照，供 review）
++#
++# 来源: 训练机 /root/AssocVTC_tok448/model_v2_1_gan.py（当时正在跑 48h GAN 的那份）。
++# 本文件正文与来源逐位相同, 仅加此注释块; 旧文件名里的 gan 只是历史命名。
++#
++# 相对仓库根 model_v2_1.py 的全部改动 = 3 处 / 10 行（其余逐位相同）:
++#   ① 新增 self._flat_steps = len(--dec_steps 的条目数);
++#   ② token6 行式布局 decode 里 _n_steps 由 g*rep 改为 _flat_steps（仅 flat 时）;
++#   ③ 对应 for 循环用 _n_steps 迭代。
++#
++# 语义: token6 + fsq_flat=1 时每步都读满全部 257 码（8 组 × 32 行 + cls），码率
++#   恒为 4,103.2 bit/图, T 只是纯迭代次数 ⇒ T=2 / T=4 共用同一套权重, 推理可截断。
++#   非 flat 路径（v2.0 / v2.1 默认）逐位不变; model_ver 仍写 "v2.1"（ckpt 兼容）。
++#
++# 对抗(GAN)实现在 trainer 里, 不在本文件:
++#   tools/v21_s9g48k/train_linattn_1_gan.py
++#   评审说明: doc/2026-12-08/CODE_v2_2_gan_review.md
++# ═════════════════════════════════════════════════════════════════════════════
+ """
+ AssocVTC Phase 1 v2 — **实验版 (linattn)**: 无预训练编码器
+ ================================================================
+@@ -2104,6 +2123,12 @@ class SRPhase1LinAttn(nn.Module):
+         self.fsq_groups = int(getattr(cfg, "fsq_groups", 0))
+         # 单步臂（2026-12-03）: 每步读满全部 G 组, 步间不新增信息（纯迭代对照）
+         self.fsq_flat = int(getattr(cfg, "fsq_flat", 0))
++        # ★GAN 变体（2026-12-05）: flat 单步臂（每步读满全部 G 组）的解码步数不被
++        #   G 绑定 —— 前缀只与"读满"有关, 允许 T = dec_steps 条目数（本臂 T=4）;
++        #   非 flat（嵌套前缀）仍须 T = G × 循环数（旧口径）。
++        _dsl_all = [x for x in str(getattr(cfg, "dec_steps", "") or "").split(",")
++                    if x.strip()]
++        self._flat_steps = int(len(_dsl_all)) if _dsl_all else 0
+         # 嵌套臂「每组码循环次数」（2026-12-03）: 解码步数 T 须 = G × 循环数,
+         # 由 --dec_steps 条目数推断（T=16, G=8 ⇒ 每组 32 码连续循环 2 次; T=G ⇒ 1）
+         _nest_rep = 1
+@@ -2311,7 +2336,9 @@ class SRPhase1LinAttn(nn.Module):
+             B, K, G = int(z_s.shape[0]), int(z_s.shape[1]), int(g)
+             codes = q_st.reshape(B, K, G, gs)
+             out = []
+-            for si in range(g * rep):
++            _n_steps = (int(getattr(self, "_flat_steps", 0)) or (g * rep)) \
++                if flat else (g * rep)
++            for si in range(_n_steps):
+                 if flat:
+                     t = G
+                 else:
