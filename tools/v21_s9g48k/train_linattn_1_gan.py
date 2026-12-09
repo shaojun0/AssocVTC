@@ -1314,6 +1314,20 @@ def main():
         gan = PatchGANTrainer(ndf=int(args.gan_ndf), n_layers=int(args.gan_layers),
                               lr=float(args.gan_d_lr), device=_DEVICE,
                               ddp=ddp, world=world, rank=rank)
+        # ★2026-12-09 DINOv2 冷启动（用户要求）: GAN_D_INIT=<.pt> ⇒ 用蒸馏好的
+        #   D 骨干初始化。文件由 distill_dino_d.py 产出:
+        #   {"d": NLayerDiscriminator.state_dict(), "meta": {...}}（也兼容裸 state_dict）。
+        #   不设该环境变量 = 旧行为逐位不变。
+        _dinit = os.environ.get("GAN_D_INIT", "").strip()
+        if _dinit:
+            _sd = torch.load(_dinit, map_location="cpu")
+            if isinstance(_sd, dict) and "d" in _sd:
+                _sd = _sd["d"]
+            _miss, _unexp = gan.D.load_state_dict(_sd, strict=False)
+            _p(f"[gan] D cold-start ← {_dinit} "
+                 f"(missing={len(_miss)} unexpected={len(_unexp)}, "
+                 f"{sum(p.numel() for p in gan.D.parameters())/1e6:.2f}M 参数)",
+                 flush=True)
         _gan_w = gan.last_layer_weight(raw_model)
         _p(f"[gan] adaptive 基准层 = "
               f"{'pixel_head.last_weight' if _gan_w is not None else 'None(退回固定权重)'}",
@@ -1591,6 +1605,13 @@ def main():
                                     step, int(args.gan_start_frac * total_steps),
                                     int(args.gan_ramp_frac * total_steps),
                                     float(args.gan_weight) * _r)
+                                # ★2026-12-09 安全护栏（D 冷启动实验用, 默认关）:
+                                #   自适应 λ = gw·‖∂L_rec/∂w‖/(‖∂L_adv/∂w‖+1e-8) 没有
+                                #   上界, 若 D 崩溃 ⇒ 分母→0 ⇒ λ→1e8 会把 G 一步打烂。
+                                #   GAN_LAM_CAP>0 时截断; 实测正常 λ≈1e-4 ⇒ 不影响正常路径。
+                                _lam_cap = float(os.environ.get("GAN_LAM_CAP", "0") or 0)
+                                if _lam_cap > 0.0:
+                                    gan_lam = min(gan_lam, _lam_cap)
                                 gan_lam_state = gan_lam
                                 lam_ratio = _r
                             except RuntimeError as e:
