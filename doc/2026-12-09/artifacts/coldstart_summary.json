@@ -1,0 +1,48 @@
+{
+ "teacher": "facebook/dinov2-large",
+ "teacher_layers": [
+  6,
+  12,
+  18,
+  24
+ ],
+ "teacher_patch_grid": [
+  16,
+  16
+ ],
+ "student": "NLayerDiscriminator(ndf=64, n_layers=3)",
+ "student_d_params": 2765633,
+ "img_size": 224,
+ "steps_done": 4000,
+ "epochs_seen": 1,
+ "batch_per_rank": 16,
+ "world": 4,
+ "lr": 0.0002,
+ "time_budget_h": 0.5,
+ "wall_min": 27.3,
+ "nan_steps_skipped": 0,
+ "cos_init": {
+  "cos_taps": [
+   0.004256124747917056,
+   -0.008954686787910759,
+   -0.022381572239100932,
+   -0.004174567759037018
+  ],
+  "cos_cls": -0.01092336974106729,
+  "batches": 10
+ },
+ "cos_final": {
+  "cos_taps": [
+   0.48525450602173803,
+   0.23817343711853028,
+   0.35801235735416415,
+   0.2798285264521837
+  ],
+  "cos_cls": 0.19101101271808146,
+  "batches": 40
+ },
+ "calib_real_logit_before": -0.19959154725074768,
+ "calib_real_logit_after": 0.9565468430519104,
+ "note": "学生输入=[0,1] 图像（训练里 D 的口径）; 教师输入=ImageNet 归一化",
+ "date": "2026-12-09T10:51:40"
+}
