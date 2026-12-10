@@ -1,0 +1,6 @@
+[s9grev] wrapper start 2026-12-09T18:00:17+08:00 mode=0 ep=2 tb=7.5h lr=2.5e-5 d_lr=5e-5 gw=2.0 pw=0.05 batch=64
+[s9grev] probe loop pid=938857 every 7200s
+[s9grev] attempt 1 2026-12-09T18:00:17+08:00 --init_from /root/autodl-tmp/v20_224/v21_s9g48k2/ckpt_last.pt
+[s9grev] attempt 1 rc=1 2026-12-10T01:49:19+08:00
+[s9grev] attempt 1 failed; 30s 后从 ckpt_last resume
+[s9grev] attempt 2 2026-12-10T01:49:49+08:00 --resume /root/autodl-tmp/v20_224/v21_s9grev/ckpt_last.pt

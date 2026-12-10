@@ -1,0 +1,25 @@
+== s24dinod (DINOv2-L 304M D, cap 0.05)  records=340  step 1 -> 6740
+   gan_lam n=340 median=0.05 p90=0.05 max=0.05 capped(>=0.2499)=0
+   lam_ratio n=291 median=0.155 p10=0.011 p90=0.904 max=5.802
+   d_loss: n=330 median=0.002 mean=0.08172 max=2.688
+   d_real: n=330 median=1.336 mean=2.532 max=35
+   d_fake: n=330 median=-1.062 mean=-1.616 max=0.026
+   acc_real: n=330 median=1 mean=0.9557 max=1
+   acc_fake: n=330 median=0 mean=0.0227 max=0.5
+   d_loss==0 frac=0.4697
+   acc_fake<=0.01 frac=0.8333
+   skipped: records=340 sum=213
+== s9grev  (PatchGAN 2.77M D, gw=2.0, cap 0.25)  records=1273  step 1 -> 24880
+   gan_lam n=1273 median=0.000161 p90=0.001228 max=0.25 capped(>=0.2499)=5
+   lam_ratio n=153 median=0.005 p10=0.001 p90=0.024 max=0.774
+   d_loss: n=1230 median=0.025 mean=0.09695 max=1.041
+   d_real: n=1230 median=3.745 mean=3.591 max=6.79
+   d_fake: n=1230 median=-2.735 mean=-2.85 max=0.119
+   acc_real: n=1230 median=1 mean=0.9514 max=1
+   acc_fake: n=1230 median=0 mean=0.02877 max=0.554
+   d_loss==0 frac=0.1740
+   acc_fake<=0.01 frac=0.7325
+   skipped: records=1273 sum=0
+
+== s9grev cap-triggered steps: n=5  [12501, 12502, 12503, 12520, 12540]
+== s24dinod cap(0.05)-triggered steps: n=192 of 340 gan records (56.5%), first [1120, 1160, 1180, 1320, 1360, 1380] last [6700, 6720, 6740]
