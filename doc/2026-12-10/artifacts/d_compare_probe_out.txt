@@ -1,0 +1,43 @@
+/tmp/dcompare.py:13: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /data/gh/git/pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  real = torch.stack([torch.from_numpy(np.asarray(
+[data] torch.Size([8, 3, 224, 224])  (真图 [0,1]; 假图=糊+噪声代理)
+[gan-D] arch=patch ndf=64 layers=3 params=2.766M 输出=逐 patch logits (B,1,H,W) loss=hinge R1=off
+================================================================================================
+patch/hinge  params=2.77M loss=hinge
+  step   50: d_real= +1.041 d_fake= -0.983 d_loss=0.1461  梯度存活=0.446  |∂L_D/∂θ|=5.102e+00  |∂D/∂x|=8.40e-05
+  step  100: d_real= +1.440 d_fake= -1.327 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=2.301e-02  |∂D/∂x|=1.01e-04
+  step  200: d_real= +1.579 d_fake= -1.407 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=0.000e+00  |∂D/∂x|=1.04e-04
+  step  400: d_real= +1.579 d_fake= -1.407 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=0.000e+00  |∂D/∂x|=1.04e-04
+  [patch/hinge] 400 步 51s
+[gan-D] arch=global1 ndf=64 layers=3 params=2.758M 输出=整图 1 个真假值 (B,1) loss=hinge R1=off
+================================================================================================
+global/hinge  params=2.76M loss=hinge
+  step   50: d_real= +0.620 d_fake= -0.217 d_loss=0.5896  梯度存活=1.000  |∂L_D/∂θ|=4.197e+00  |∂D/∂x|=4.10e-05
+  step  100: d_real= +0.893 d_fake= -0.465 d_loss=0.3275  梯度存活=0.938  |∂L_D/∂θ|=5.984e+00  |∂D/∂x|=4.88e-05
+  step  200: d_real= +1.014 d_fake= -1.018 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=5.187e-01  |∂D/∂x|=5.79e-05
+  step  400: d_real= +1.036 d_fake= -1.055 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=0.000e+00  |∂D/∂x|=6.02e-05
+  [global/hinge] 400 步 39s
+[gan-D] arch=res-single ndf=64 layers=3 params=6.278M 输出=整图 1 个真假值 (B,1) loss=hinge R1=off
+================================================================================================
+res/hinge  params=6.28M loss=hinge
+  step   50: d_real= -1.309 d_fake= -1.740 d_loss=0.6275  梯度存活=0.500  |∂L_D/∂θ|=5.853e+01  |∂D/∂x|=1.30e-05
+  step  100: d_real= +0.979 d_fake= -1.631 d_loss=0.1186  梯度存活=0.375  |∂L_D/∂θ|=1.875e+01  |∂D/∂x|=2.50e-05
+  step  200: d_real= +4.412 d_fake= -1.572 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=0.000e+00  |∂D/∂x|=3.32e-05
+  step  400: d_real= +4.412 d_fake= -1.572 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=0.000e+00  |∂D/∂x|=3.32e-05
+  [res/hinge] 400 步 108s
+[gan-D] arch=res-single ndf=64 layers=3 params=6.278M 输出=整图 1 个真假值 (B,1) loss=logistic R1=off
+================================================================================================
+res/logistic  params=6.28M loss=logistic
+  step   50: d_real= +1.913 d_fake= +0.341 d_loss=1.1212  梯度存活=0.367  |∂L_D/∂θ|=2.985e+01  |∂D/∂x|=8.24e-05
+  step  100: d_real=+10.551 d_fake= +0.282 d_loss=0.5630  梯度存活=0.267  |∂L_D/∂θ|=8.647e+01  |∂D/∂x|=2.27e-04
+  step  200: d_real=+24.309 d_fake= -9.456 d_loss=0.0002  梯度存活=0.000  |∂L_D/∂θ|=1.274e-02  |∂D/∂x|=2.11e-04
+  step  400: d_real=+44.745 d_fake=-21.511 d_loss=0.0000  梯度存活=0.000  |∂L_D/∂θ|=2.591e-07  |∂D/∂x|=6.14e-04
+  [res/logistic] 400 步 247s
+[gan-D] arch=res-single ndf=64 layers=3 params=6.278M 输出=整图 1 个真假值 (B,1) loss=logistic R1=γ=10/每16步
+================================================================================================
+res/logistic+R1  params=6.28M loss=logistic
+  step   50: d_real= +1.552 d_fake= +0.477 d_loss=1.1747  梯度存活=0.405  |∂L_D/∂θ|=6.178e+00  |∂D/∂x|=4.17e-05
+  step  100: d_real= +1.320 d_fake= -0.492 d_loss=0.8204  梯度存活=0.319  |∂L_D/∂θ|=4.737e+00  |∂D/∂x|=2.87e-05
+  step  200: d_real= +2.405 d_fake= -1.532 d_loss=0.3839  梯度存活=0.157  |∂L_D/∂θ|=1.368e+01  |∂D/∂x|=8.92e-05
+  step  400: d_real= +2.195 d_fake= -2.373 d_loss=3.3081  梯度存活=0.115  |∂L_D/∂θ|=1.395e+02  |∂D/∂x|=7.57e-05
+  [res/logistic+R1] 400 步 95s

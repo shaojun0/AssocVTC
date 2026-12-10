@@ -45,6 +45,11 @@ DLR=${DLR:-5e-5}
 GW=${GW:-0.8}
 PW=${PW:-0.05}
 DEC_STEPS=${DEC_STEPS:-1,2}  # ★用户指定 T=4 → T=2 (循环 2 次)
+# ★2026-12-10 参数化（默认 = 旧行为逐位不变）: 续跑时若已在 total_steps 中段
+#   (例如从 step 24,500/40,036 接), 老的 0.02/0.05 会让 λ 一步到位、把刚重建的 D
+#   的随机梯度直接打进已收敛的 G ⇒ 用 GSF/GRF 从当前步重新 ramp。
+GSF=${GSF:-0.02}    # --gan_start_frac
+GRF=${GRF:-0.05}    # --gan_ramp_frac
 BATCH=${BATCH:-64}            # 全局等效批量（每卡 micro = BATCH/(accum×world)）
 #  ★冒烟实测 (2026-12-07): batch 128 ⇒ micro 16/卡, VRAM 40.2G/49G 且只有 12 img/s
 #   (比 batch 64 的 17.8 img/s 更慢, 且探针并发易 OOM) ⇒ 正式跑用 64
@@ -91,7 +96,7 @@ COMMON=(--data_dir "$DATA/train" --val_dir "$DATA/val" --output_dir "$OUT"
   --num_workers 16 --save_every_steps 500 --time_budget_h "$TB_H")
   # ── GAN 变体参数（与 s9gan4 逐项相同）──
 COMMON+=(--gan_weight "$GW" --gan_ndf 64 --gan_layers 3 --gan_d_lr "$DLR"
-  --gan_start_frac 0.02 --gan_ramp_frac 0.05 --gan_adaptive 1
+  --gan_start_frac "$GSF" --gan_ramp_frac "$GRF" --gan_adaptive 1
   --gan_steps all --gan_d_fake all
   --perc_weight "$PW" --perc_layer 3,8,15 --perc_resize 224 --perc_steps all)
 

@@ -48,7 +48,7 @@ except (ImportError, AttributeError):
     # MUSA 训练机（connect.sha1）上的 torchvision 是空壳 ⇒ 纯 PIL/torch 替身
     from tvmini import make_grid, save_image
 
-from data_linattn import build_loaders
+from data_linattn import build_loaders   # 2026-12-07: IN-1K 1000 类 + val_dir
 from kd_loss import latent_mse          # kd_loss 顶部只 import torch（diffusers 惰性）
 from metrics_linattn import psnr, ssim, per_patch_dc_baseline
 from model_v2_1 import (IMAGENET_MEAN, IMAGENET_STD, LinAttnConfig,
@@ -303,6 +303,28 @@ def denorm01(pix: torch.Tensor, hw: int, patch: int) -> torch.Tensor:
     return img.clamp(0.0, 1.0)
 
 
+def _parse_step_sel(spec: str, T: int) -> list:
+    """GAN 变体: 步选择说明 → 0-based 索引列表（去重保序）。
+
+    'all'/'': [0..T-1] | 'last'/'-1': [T-1] | '2,4': [1,3]（1-based 输入）。
+    """
+    s = str(spec).strip().lower()
+    if s in ("", "all"):
+        return list(range(int(T)))
+    if s in ("last", "-1"):
+        return [int(T) - 1]
+    out = []
+    for v in s.replace(" ", "").split(","):
+        if not v:
+            continue
+        i = int(v) - 1
+        if 0 <= i < int(T) and i not in out:
+            out.append(i)
+    if not out:
+        raise ValueError(f"空步选择: {spec!r} (T={T})")
+    return out
+
+
 def save_pair_grid(inp01: torch.Tensor, rec01: torch.Tensor, path: str, n: int = 8):
     """上排原图 / 下排重建, 各 n 张。"""
     n = min(n, inp01.shape[0])
@@ -427,6 +449,9 @@ def evaluate_token(model, loader, vq, mean01, std01, amp: bool,
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", default="/root/autodl-tmp/datasets/imagenet100")
+    ap.add_argument("--val_dir", default="",
+                    help="独立验证目录 (2026-12-07 IN-1K): 非空 ⇒ 训练集=data_dir 全部, "
+                         "验证集=从 val_dir 每类等距抽 val_per_class 张; 空=旧行为(同一目录切分)")
     ap.add_argument("--output_dir", default="output/linattn_k64")
     ap.add_argument("--img_size", type=int, default=224)
     ap.add_argument("--patch", type=int, default=16)
@@ -692,6 +717,16 @@ def parse_args():
                     help="从训练进度百分之几开始加对抗项")
     ap.add_argument("--gan_ramp_frac", type=float, default=0.05,
                     help="对抗权重线性 ramp 的进度占比")
+    # ★GAN 变体（2026-12-05）: 对抗/感知作用在**哪些解码步**上。
+    #   2026-11-22 负结果: 只在末步施加对抗 ⇒ 与累计解码轨迹不一致, rFID 86.5→153
+    #   且逐步 PSNR 单调性反转。这里默认 "all" = 每个解码步的输出都参与。
+    ap.add_argument("--gan_steps", default="all",
+                    help="对抗作用的解码步: 'all'(每步) | 'last'(仅末步, 旧行为) | "
+                         "逗号列表, 1-based（如 '2,4'）")
+    ap.add_argument("--perc_steps", default="all",
+                    help="感知损失作用的解码步: 'all' | 'last' | 逗号列表（1-based）")
+    ap.add_argument("--gan_d_fake", default="all",
+                    help="判别器更新时喂入的 fake: 'all'(全部步拼批) | 'last' | 'random'")
     ap.add_argument("--gan_adaptive", type=int, default=1,
                     help="1=VQGAN 自适应权重 λ=‖∇_pred L_rec‖/‖∇_pred L_adv‖×gan_weight;"
                          " 0=固定权重")
@@ -1118,8 +1153,13 @@ def main():
             _codes = pc["fsq_codes_per_image"]
             _steps = len(model.decoder.steps) if model.recurrent else 1
             _rep = max(1, int(getattr(model, "_nest_repeat", 1)))
-            assert _steps == _g * _rep, \
-                f"嵌套 FSQ 要求解码步数 T={_steps} == fsq_groups={_g} × 循环数={_rep}"
+            # ★GAN 变体（2026-12-05）: flat 单步臂每步读满全部码 ⇒ T 不需等于 G×循环数,
+            #   允许 T=4（本臂）; 嵌套臂保持旧约束。
+            if _flat:
+                assert _steps >= 1, f"flat 单步臂要求 T>=1, got {_steps}"
+            else:
+                assert _steps == _g * _rep, \
+                    f"嵌套 FSQ 要求解码步数 T={_steps} == fsq_groups={_g} × 循环数={_rep}"
             if _flat:
                 _p(f"[fsq-flat] 单步: 每步读满全部 {_g} 组 = {cfg.num_specials}×{_g}"
                       f"{'+1' if int(model.fsq_cls) else ''} = {_codes} 码 = "
@@ -1259,17 +1299,71 @@ def main():
 
     # ── PatchGAN 判别器（2026-11-22; --gan_weight 0 = 关 ⇒ 旧路径逐位不变）──
     gan = None
+    # ★2026-12-09 用户要求: GAN_D_ARCH=dinov2 ⇒ 判别器直接把
+    #   NLayerDiscriminator 换成 **DINOv2-L/14（全参数可训）+ patch 头**。
+    #   不设该 env = 原 PatchGAN 路径逐位不变。
+    _GAN_D_ARCH = os.environ.get("GAN_D_ARCH", "patchgan").strip().lower()
+    _D_ONLY_STEPS = max(0, int(os.environ.get("GAN_D_ONLY_STEPS", "0") or 0))
+    _D_COLD_HEAD_ONLY = bool(int(os.environ.get("GAN_D_COLD_HEAD_ONLY", "0") or 0))
+    # ★2026-12-10 用户要求: GAN_D_GLOBAL=1 ⇒ 判别器「逐 patch 判真假」改成「整图 1 个值」
+    #   （GlobalDiscriminator: 14×14 特征 GAP 后接 Linear ⇒ (B,1)）。不设 = 旧路径逐位不变。
+    _D_GLOBAL = bool(int(os.environ.get("GAN_D_GLOBAL", "0") or 0))
+    # ★2026-12-10 用户要求「几 M 的 resnet 单分类」: GAN_D_RES=1 ⇒ ResNetDiscriminator
+    #   （残差块 + 无 InstanceNorm + GAP→Linear(1) 单 logit, ndf 由 GAN_D_RES_NDF 定）。
+    #   GAN_D_LOSS=logistic ⇒ BCE 单分类损失（替代 hinge, 梯度不会精确为 0）;
+    #   GAN_D_R1>0 ⇒ lazy R1 惩罚（每 GAN_D_R1_EVERY 步; 抑制 D 饱和）;
+    #   GAN_D_SN=1 ⇒ 给 ResNet D 加 spectral_norm。全部默认关 = 旧路径逐位不变。
+    _D_RES = bool(int(os.environ.get("GAN_D_RES", "0") or 0))
+    _D_RES_NDF = int(os.environ.get("GAN_D_RES_NDF", "48") or 48)
+    _D_LOSS = os.environ.get("GAN_D_LOSS", "hinge").strip().lower()
+    _D_R1 = float(os.environ.get("GAN_D_R1", "0") or 0.0)
+    _D_R1_EVERY = int(os.environ.get("GAN_D_R1_EVERY", "16") or 16)
+    _D_SN = bool(int(os.environ.get("GAN_D_SN", "0") or 0))
+    _D_VARIANT = "res" if _D_RES else ("global" if _D_GLOBAL else "patch")
     if float(getattr(args, "gan_weight", 0.0)) > 0:
-        from patchgan import PatchGANTrainer
-        gan = PatchGANTrainer(ndf=int(args.gan_ndf), n_layers=int(args.gan_layers),
-                              lr=float(args.gan_d_lr), device=_DEVICE,
-                              ddp=ddp, world=world, rank=rank)
+        if _GAN_D_ARCH == "dinov2":
+            from dinov2_disc import Dinov2GANTrainer
+            gan = Dinov2GANTrainer(
+                lr=float(args.gan_d_lr), device=_DEVICE, ddp=ddp, world=world,
+                rank=rank,
+                model_name=os.environ.get("GAN_D_MODEL", "facebook/dinov2-large"),
+                amp=bool(int(os.environ.get("GAN_D_AMP", "1") or 1)),
+                cold_head_only=_D_COLD_HEAD_ONLY)
+        else:
+            from patchgan import PatchGANTrainer
+            gan = PatchGANTrainer(ndf=int(args.gan_ndf), n_layers=int(args.gan_layers),
+                                  lr=float(args.gan_d_lr), device=_DEVICE,
+                                  ddp=ddp, world=world, rank=rank,
+                                  global_head=_D_GLOBAL, variant=_D_VARIANT,
+                                  res_ndf=_D_RES_NDF,
+                                  spectral_norm=_D_SN, loss_type=_D_LOSS,
+                                  r1_gamma=_D_R1, r1_every=_D_R1_EVERY)
+        # ★2026-12-09 DINOv2 冷启动（用户要求）: GAN_D_INIT=<.pt> ⇒ 用蒸馏好的
+        #   D 骨干初始化。文件由 distill_dino_d.py 产出:
+        #   {"d": NLayerDiscriminator.state_dict(), "meta": {...}}（也兼容裸 state_dict）。
+        #   不设该环境变量 = 旧行为逐位不变。
+        _dinit = os.environ.get("GAN_D_INIT", "").strip() if _GAN_D_ARCH != "dinov2" else ""
+        if _dinit:
+            _sd = torch.load(_dinit, map_location="cpu")
+            if isinstance(_sd, dict) and "d" in _sd:
+                _sd = _sd["d"]
+            _miss, _unexp = gan.D.load_state_dict(_sd, strict=False)
+            _p(f"[gan] D cold-start ← {_dinit} "
+                 f"(missing={len(_miss)} unexpected={len(_unexp)}, "
+                 f"{sum(p.numel() for p in gan.D.parameters())/1e6:.2f}M 参数)",
+                 flush=True)
         _gan_w = gan.last_layer_weight(raw_model)
         _p(f"[gan] adaptive 基准层 = "
               f"{'pixel_head.last_weight' if _gan_w is not None else 'None(退回固定权重)'}",
               flush=True)
-        _p(f"[gan] PatchGAN ndf={args.gan_ndf} layers={args.gan_layers} "
+        if _D_ONLY_STEPS > 0:
+            _p(f"[gan] D 冷启动阶段: 前 {_D_ONLY_STEPS} 步 G 冻结、"
+                  f"{'只训 patch 头(骨干冻结)' if _D_COLD_HEAD_ONLY else 'D 全部参数可训'}",
+                  flush=True)
+        _p(f"[gan] arch={_GAN_D_ARCH}/{gan.arch} "
+              f"ndf={args.gan_ndf} layers={args.gan_layers} "
               f"weight={args.gan_weight} d_lr={args.gan_d_lr} "
+              f"loss={_D_LOSS} R1={_D_R1}(每{_D_R1_EVERY}步) SN={int(_D_SN)} "
               f"start_frac={args.gan_start_frac} ramp_frac={args.gan_ramp_frac} "
               f"adaptive={bool(int(args.gan_adaptive))} "
               f"（D {sum(p.numel() for p in gan.D.parameters())/1e6:.2f}M 参数, "
@@ -1295,7 +1389,8 @@ def main():
     val_batches_n = args.val_batches * accum * world
     tr_loader, va_loader, tr_ds, va_ds = build_loaders(
         args.data_dir, args.img_size, micro_bs, args.val_per_class,
-        args.num_workers, args.limit, val_batches_n)
+        args.num_workers, args.limit, val_batches_n,
+        val_dir=getattr(args, "val_dir", ""))
     tr_sampler = None
     if ddp:
         # 每卡只看自己那份（DistributedSampler 自动垫齐到 ceil(N/world)）
@@ -1353,7 +1448,11 @@ def main():
                            "micro_bs": micro_bs, "accum": accum}
         if args.save_opt:
             blob["opt"] = opt.state_dict()      # 默认路径与原行为逐位相同
-        torch.save(blob, path)
+        # ★GAN 变体（2026-12-05）: 原子落盘 —— 探针进程会并发 cp/load ckpt_last.pt,
+        #   非原子 torch.save 会读到半截文件。先写 .tmp 再 os.replace（同目录原子）。
+        _tmp = path + ".tmp"
+        torch.save(blob, _tmp)
+        os.replace(_tmp, path)
 
     t0 = time.time()
     run_imgs, run_t0 = 0, time.time()
@@ -1375,6 +1474,8 @@ def main():
             if step >= total_steps:
                 stop = True
                 break
+            # ★D 冷启动阶段: 前 _D_ONLY_STEPS 步不动 G, 只更新 D（fakes 来自当前 G 前向）
+            _d_only = bool(gan is not None and step < _D_ONLY_STEPS)
             lr = lr_at(step, total_steps, warmup, args.lr, args.min_lr)
             for g in opt.param_groups:
                 g["lr"] = lr
@@ -1440,34 +1541,60 @@ def main():
                         with torch.no_grad(), torch.autocast("cuda", enabled=False):
                             _x01 = (x.float() * std01 + mean01).clamp(0.0, 1.0)
                             _tgt_ids = vq.encode_ids(_x01)
-                        out = model(x, target_ids=_tgt_ids, repa_feat=_repa_feat)
+                        if _d_only:
+                            with torch.no_grad():
+                                out = raw_model(x, target_ids=_tgt_ids,
+                                                repa_feat=_repa_feat)
+                        else:
+                            out = model(x, target_ids=_tgt_ids,
+                                        repa_feat=_repa_feat)
                     else:
-                        out = model(x, repa_feat=_repa_feat)
+                        if _d_only:
+                            with torch.no_grad():
+                                out = raw_model(x, repa_feat=_repa_feat)
+                        else:
+                            out = model(x, repa_feat=_repa_feat)
                     loss = out["loss"]
                     base_loss = loss
                     # 末步重建 F_hat vs target 的辅助项（rFID / 感知损失, 小权重）
                     _need_rfid = (rfid_fn is not None and rfid_lam > 0.0
                                   and step % max(1, int(args.rfid_every)) == 0)
-                    _need_perc = perc_fn is not None and perc_lam > 0.0
-                    _need_gan = gan is not None and gan_lam > 0.0
+                    _need_perc = (perc_fn is not None and perc_lam > 0.0
+                                  and not _d_only)
+                    _need_gan = gan is not None and (gan_lam > 0.0 or _d_only)
                     _need_kd = (kd_fn is not None and kd_lam > 0.0
                                 and step % max(1, int(args.kd_every)) == 0)
                     if _need_rfid or _need_perc or _need_gan or _need_kd:
-                        _pred01 = patches_to_image(
-                            out["F_hat"], cfg.img_size, cfg.img_size, cfg.patch,
-                            IMAGENET_MEAN, IMAGENET_STD,
-                            clamp_255=False).clamp(0.0, 1.0)
                         _tgt01 = patches_to_image(
                             out["target_pix"], cfg.img_size, cfg.img_size, cfg.patch,
                             IMAGENET_MEAN, IMAGENET_STD,
                             clamp_255=False).clamp(0.0, 1.0)
+                        # ★GAN 变体（2026-12-05）: 逐解码步重建图 (B,T,N,pp) → T 张
+                        #   (B,3,H,W)，让对抗/感知作用在整条解码轨迹上。旧代码只用末步，
+                        #   即 2026-11-22 "末步单点对抗" 负结果（rFID 86.5→153、逐步
+                        #   PSNR 单调反转）的施加方式。
+                        _yp = out.get("Y_pix") if isinstance(out, dict) else None
+                        if _yp is not None and int(_yp.dim()) == 4:
+                            _pred_steps = [
+                                denorm01(_yp[:, _t], cfg.img_size, cfg.patch)
+                                for _t in range(int(_yp.shape[1]))]
+                            _pred01 = _pred_steps[-1]
+                        else:
+                            _pred01 = patches_to_image(
+                                out["F_hat"], cfg.img_size, cfg.img_size, cfg.patch,
+                                IMAGENET_MEAN, IMAGENET_STD,
+                                clamp_255=False).clamp(0.0, 1.0)
+                            _pred_steps = [_pred01]
                     if _need_rfid:
                         _r = rfid_fn(_pred01, _tgt01)
                         loss = loss + rfid_lam * _r["loss"]
                         rfid_raw = float(_r["raw"].detach())
                     if _need_perc:
+                        _perc_sel = _parse_step_sel(args.perc_steps, len(_pred_steps))
                         with torch.autocast("cuda", enabled=False):
-                            _pv = perc_fn(_pred01.float(), _tgt01.float())
+                            _pv = sum(
+                                perc_fn(_pred_steps[_t].float(), _tgt01.float())
+                                for _t in _perc_sel) / len(_perc_sel)
                         loss = loss + perc_lam * _pv
                         perc_raw = float(_pv.detach())
                     if _need_kd:
@@ -1504,8 +1631,11 @@ def main():
                                     _kdl = F.l1_loss(_pred01.float(), _kt01)
                         loss = loss + kd_lam * _kdl
                         kd_raw = float(_kdl.detach())
-                    if _need_gan:
-                        _adv = gan.g_adv_loss(_pred01)
+                    if _need_gan and not _d_only:
+                        _gan_sel = _parse_step_sel(args.gan_steps, len(_pred_steps))
+                        _adv = sum(
+                            gan.g_adv_loss(_pred_steps[_t])
+                            for _t in _gan_sel) / len(_gan_sel)
                         # VQGAN 自适应权重: 让对抗项对**末端重建张量**的梯度范数与
                         # 重建损失同量级（否则 L1 已收敛时对抗项要么无效要么炸掉模型）。
                         # autograd.grad 只从 loss 反传到 pred（图很小）⇒ 开销可忽略。
@@ -1518,40 +1648,69 @@ def main():
                                     step, int(args.gan_start_frac * total_steps),
                                     int(args.gan_ramp_frac * total_steps),
                                     float(args.gan_weight) * _r)
+                                # ★2026-12-09 安全护栏（D 冷启动实验用, 默认关）:
+                                #   自适应 λ = gw·‖∂L_rec/∂w‖/(‖∂L_adv/∂w‖+1e-8) 没有
+                                #   上界, 若 D 崩溃 ⇒ 分母→0 ⇒ λ→1e8 会把 G 一步打烂。
+                                #   GAN_LAM_CAP>0 时截断; 实测正常 λ≈1e-4 ⇒ 不影响正常路径。
+                                _lam_cap = float(os.environ.get("GAN_LAM_CAP", "0") or 0)
+                                if _lam_cap > 0.0:
+                                    gan_lam = min(gan_lam, _lam_cap)
                                 gan_lam_state = gan_lam
                                 lam_ratio = _r
                             except RuntimeError as e:
                                 _p(f"[gan] adaptive λ 失败({e}), 用固定权重", flush=True)
                         adv_raw = float(_adv.detach())
                         loss = loss + gan_lam * _adv
-                (loss / accum).backward()      # accum=1 时与原行为逐位相同
+                if not _d_only:                # D-only 阶段 G 冻结 ⇒ 不反传
+                    (loss / accum).backward()  # accum=1 时与原行为逐位相同
             loss_sum += float(base_loss.item())
             rec_sum += float(out["recon"].item())
             if not last_micro:
                 continue                    # 累积未满 ⇒ 不做优化步
-            if use_manual_ddp:               # MUSA: 梯度平均（等价 DDP 的 allreduce）
-                model.allreduce_gradients()
-            if _DIAG_GRAD and _IS_MAIN:
-                _p(f"[gdiag] step {step} {_grad_group_norms(raw_model)}",
-                   flush=True)
-            if args.grad_clip > 0:
-                gn = torch.nn.utils.clip_grad_norm_(
-                    [prm for prm in raw_model.parameters() if prm.requires_grad],
-                    args.grad_clip)
+            if _d_only:
+                gn = torch.tensor(0.0)       # G 冻结: 不做梯度同步/裁剪/更新
             else:
-                gn = torch.tensor(0.0)
-            # ★梯度爆炸跳步护栏（线性注意力稳定性修复 3）: 前向产出巨大 activation
-            #   时参数本身还完好, 只要**不做这一步更新**就不会被毁（实测不设护栏时
-            #   grad_norm 冲到 3e8, 一步就把 PSNR 从 19.6dB 打到 11.8dB 且不可恢复）。
-            if args.skip_grad > 0 and float(gn) > args.skip_grad:
-                n_skipped += 1
-                opt.zero_grad(set_to_none=True)
-            else:
-                opt.step()
+                if use_manual_ddp:           # MUSA: 梯度平均（等价 DDP 的 allreduce）
+                    model.allreduce_gradients()
+                if _DIAG_GRAD and _IS_MAIN:
+                    _p(f"[gdiag] step {step} {_grad_group_norms(raw_model)}",
+                       flush=True)
+                if args.grad_clip > 0:
+                    gn = torch.nn.utils.clip_grad_norm_(
+                        [prm for prm in raw_model.parameters() if prm.requires_grad],
+                        args.grad_clip)
+                else:
+                    gn = torch.tensor(0.0)
+                # ★梯度爆炸跳步护栏（线性注意力稳定性修复 3）: 前向产出巨大
+                #   activation 时参数本身还完好, 只要**不做这一步更新**就不会被毁
+                #   （实测不设护栏时 grad_norm 冲到 3e8, 一步就把 PSNR 从 19.6dB
+                #   打到 11.8dB 且不可恢复）。
+                if args.skip_grad > 0 and float(gn) > args.skip_grad:
+                    n_skipped += 1
+                    opt.zero_grad(set_to_none=True)
+                else:
+                    opt.step()
             # 判别器更新（G 步之后；G 的对抗项会把梯度写进 D, 这里 zero_grad 后重算）
-            if gan is not None and gan_lam > 0.0:
-                _d = gan.update_d(_tgt01, _pred01)
+            # ★D 冷启动阶段也更新 D（此时 G 冻结）；结束时解冻 DINOv2 骨干。
+            if gan is not None and (gan_lam > 0.0 or _d_only):
+                # ★GAN 变体: D 的 fake 默认喂**全部解码步**（拼批），避免 D 只认末步分布。
+                _gdf = str(args.gan_d_fake).lower()
+                if _gdf == "random":
+                    import random as _rnd
+                    _fakes = [_pred_steps[_rnd.randrange(len(_pred_steps))]]
+                else:
+                    _fakes = [_pred_steps[_t] for _t in
+                              _parse_step_sel(_gdf, len(_pred_steps))]
+                if len(_fakes) == 1:
+                    _d = gan.update_d(_tgt01, _fakes[0], step=step)
+                else:
+                    _d = gan.update_d(
+                        _tgt01.repeat(len(_fakes), 1, 1, 1),
+                        torch.cat(_fakes, dim=0), step=step)
                 _dstat = _d
+                if (_d_only and step + 1 >= _D_ONLY_STEPS
+                        and hasattr(gan, "set_backbone_trainable")):
+                    gan.set_backbone_trainable(True)   # 冷启动结束 ⇒ 联合训练
             step += 1
             if (_IS_MAIN and int(getattr(args, "save_every_steps", 0)) > 0
                     and step % int(args.save_every_steps) == 0
@@ -1619,7 +1778,7 @@ def main():
                         rec["d"] = {k: round(v, 3) for k, v in _dstat.items()}
                         _rfid_txt += (f" gan(λ={gan_lam:.4f}"
                                       f" r={lam_ratio if lam_ratio is None else round(lam_ratio,2)}"
-                                      f" adv={adv_raw:.3f}"
+                                      f" adv={0.0 if adv_raw is None else adv_raw:.3f}"
                                       f" d_real={_dstat['d_real']:.2f}"
                                       f" d_fake={_dstat['d_fake']:.2f}"
                                       f" acc_f={_dstat['acc_fake']:.2f})")
@@ -1638,6 +1797,7 @@ def main():
                     _rfid_txt += (f" ce={float(out['tok_ce']):.4f}"
                                   f" acc={float(out['tok_acc']):.4f}")
                 _p(f"[{el/60:7.2f}m] step {step}/{total_steps} ep{epoch} "
+                      f"{'DONLY ' if _d_only else ''}"
                       f"loss={loss_avg:.4f} recon={rec_avg:.4f} "
                       f"lr={lr:.2e} gn={float(gn):.2f} skip={n_skipped} {ips:.0f}img/s "
                       f"vram={rec['vram_gb']:.1f}G eta={eta_h:.2f}h" + _rfid_txt, flush=True)

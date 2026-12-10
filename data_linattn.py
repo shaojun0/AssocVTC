@@ -1,4 +1,9 @@
 """
+ImageNet 数据管线 (GAN 变体) — 由 data_linattn.py 派生 (2026-12-07)
+仅两处改动: (a) 类别数断言 100 → ≥2 (支持 IN-1K 1000 类);
+(b) build_datasets/build_loaders 增加 val_dir= 独立验证目录。
+原版 data_linattn.py 逐位不变。
+---- 原 docstring 如下 ----
 ImageNet-100 数据管线 — AssocVTC 实验版 (linattn)
 =======================================================
 
@@ -43,7 +48,12 @@ def scan_imagenet100(root: str) -> List[Tuple[str, int]]:
     """返回 [(图片绝对路径, 类别索引)], 类别按 synset 名排序（索引稳定）。"""
     classes = sorted(d for d in os.listdir(root)
                      if os.path.isdir(os.path.join(root, d)))
-    assert len(classes) == 100, f"{root} 下类别数 = {len(classes)}, 期望 100"
+    # 2026-12-07 IN-1K 改造: 原本硬断言 100 类; 现允许任意类数(≥2),
+    # 类索引 = sorted 目录名顺序 ⇒ 目录名必须可解析为 int (000..999)。
+    ncls = len(classes)
+    assert ncls >= 2, f"{root} 下类别数 = {ncls}, 至少需要 2 类"
+    assert all(c.isdigit() for c in classes), \
+        f"{root} 的类目录名必须是纯数字 (000..999), 实际例: {classes[:3]}"
     items: List[Tuple[str, int]] = []
     for ci, c in enumerate(classes):
         cdir = os.path.join(root, c)
@@ -122,8 +132,16 @@ def build_transform(img_size: int = 224, train: bool = True):
     ])
 
 
-def build_datasets(data_dir: str, img_size: int = 224, val_per_class: int = 50
+def build_datasets(data_dir: str, img_size: int = 224, val_per_class: int = 50,
+                   val_dir: str = ""
                    ) -> Tuple[ImageNet100, ImageNet100]:
+    if val_dir:
+        # 2026-12-07: 训练集与验证集分目录 (IN-1K train 1.28M / 官方 val 50k)。
+        # train 划分 = 整个 data_dir (不再切出 val); val = 从 val_dir 每类等距抽 val_per_class。
+        tr = scan_imagenet100(data_dir)
+        _, va = split_index(scan_imagenet100(val_dir), val_per_class)
+        return (ImageNet100(tr, build_transform(img_size, True), img_size),
+                ImageNet100(va, build_transform(img_size, False), img_size))
     items = scan_imagenet100(data_dir)
     tr, va = split_index(items, val_per_class)
     return (ImageNet100(tr, build_transform(img_size, True), img_size),
@@ -179,9 +197,10 @@ def build_ood_dataset(data_dir: str, img_size: int = 224) -> OODImageDataset:
 
 def build_loaders(data_dir: str, img_size: int = 224, batch_size: int = 64,
                   val_per_class: int = 50, num_workers: int = 16,
-                  limit: int = 0, val_batches: int = 0
+                  limit: int = 0, val_batches: int = 0, val_dir: str = ""
                   ) -> Tuple[DataLoader, DataLoader, ImageNet100, ImageNet100]:
-    tr_ds, va_ds = build_datasets(data_dir, img_size, val_per_class)
+    tr_ds, va_ds = build_datasets(data_dir, img_size, val_per_class,
+                                  val_dir=val_dir)
     if limit > 0:
         tr_ds = torch.utils.data.Subset(tr_ds, range(min(limit, len(tr_ds))))
     tr = DataLoader(tr_ds, batch_size=batch_size, shuffle=True, drop_last=True,

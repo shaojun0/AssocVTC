@@ -2104,6 +2104,12 @@ class SRPhase1LinAttn(nn.Module):
         self.fsq_groups = int(getattr(cfg, "fsq_groups", 0))
         # 单步臂（2026-12-03）: 每步读满全部 G 组, 步间不新增信息（纯迭代对照）
         self.fsq_flat = int(getattr(cfg, "fsq_flat", 0))
+        # ★GAN 变体（2026-12-05）: flat 单步臂（每步读满全部 G 组）的解码步数不被
+        #   G 绑定 —— 前缀只与"读满"有关, 允许 T = dec_steps 条目数（本臂 T=4）;
+        #   非 flat（嵌套前缀）仍须 T = G × 循环数（旧口径）。
+        _dsl_all = [x for x in str(getattr(cfg, "dec_steps", "") or "").split(",")
+                    if x.strip()]
+        self._flat_steps = int(len(_dsl_all)) if _dsl_all else 0
         # 嵌套臂「每组码循环次数」（2026-12-03）: 解码步数 T 须 = G × 循环数,
         # 由 --dec_steps 条目数推断（T=16, G=8 ⇒ 每组 32 码连续循环 2 次; T=G ⇒ 1）
         _nest_rep = 1
@@ -2311,7 +2317,9 @@ class SRPhase1LinAttn(nn.Module):
             B, K, G = int(z_s.shape[0]), int(z_s.shape[1]), int(g)
             codes = q_st.reshape(B, K, G, gs)
             out = []
-            for si in range(g * rep):
+            _n_steps = (int(getattr(self, "_flat_steps", 0)) or (g * rep)) \
+                if flat else (g * rep)
+            for si in range(_n_steps):
                 if flat:
                     t = G
                 else:
