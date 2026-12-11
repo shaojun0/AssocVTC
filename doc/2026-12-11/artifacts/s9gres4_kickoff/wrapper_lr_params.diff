@@ -1,0 +1,31 @@
+--- /home/linaro/dsh/v20_work/v21/v20_224_run_s48h_in1k.sh.bak_res4	2026-12-11 09:56:20.836615261 +0800
++++ /home/linaro/dsh/v20_work/v21/v20_224_run_s48h_in1k.sh	2026-12-11 09:56:23.836560304 +0800
+@@ -42,6 +42,10 @@
+ fi
+ LR=${LR:-2.5e-5}
+ DLR=${DLR:-5e-5}
++# ★2026-12-11 (s9gres4 激进 lr 臂) 参数化, 默认值 = 旧行为逐位不变:
++MINLR=${MINLR:-5e-7}      # --min_lr
++WUFRAC=${WUFRAC:-0.01}    # --warmup_frac
++MAXTRAIN=${MAXTRAIN:-0}   # >0 ⇒ --max_train_steps N: cosine 总步数钉成 N, 正好在 N 步退到 min_lr
+ GW=${GW:-0.8}
+ PW=${PW:-0.05}
+ DEC_STEPS=${DEC_STEPS:-1,2}  # ★用户指定 T=4 → T=2 (循环 2 次)
+@@ -90,7 +94,7 @@
+   --fsq 1 --fsq_groups 8 --fsq_levels 8,8,8,5,5,5 --fsq_cls 1 --fsq_flat 1
+   --fsq_layout token6
+   --epochs "$EP" --batch_size "$BATCH" --accum_steps "$ACCUM"
+-  --lr "$LR" --min_lr 5e-7 --weight_decay 0.05 --warmup_frac 0.01 --grad_clip 1.0
++  --lr "$LR" --min_lr "$MINLR" --weight_decay 0.05 --warmup_frac "$WUFRAC" --grad_clip 1.0
+   --amp 1 --seed 0 --val_per_class 5 --val_batches 78 --log_interval 20
+   --sample_interval 2000 --save_every_epochs 1 --save_epoch_ckpts 0 --save_opt 0
+   --num_workers 16 --save_every_steps 500 --time_budget_h "$TB_H")
+@@ -99,6 +103,8 @@
+   --gan_start_frac "$GSF" --gan_ramp_frac "$GRF" --gan_adaptive 1
+   --gan_steps all --gan_d_fake all
+   --perc_weight "$PW" --perc_layer 3,8,15 --perc_resize 224 --perc_steps all)
++# ★s9gres4: MAXTRAIN>0 ⇒ cosine 总步数 = N（退火正好走完; --epochs 不再决定步数）
++if [ "$MAXTRAIN" -gt 0 ]; then COMMON+=(--max_train_steps "$MAXTRAIN"); fi
+ 
+ # ── 探针循环（正式跑才开; 冒烟不开）──────────────────────────────────────────
+ PROBE_PID=""
