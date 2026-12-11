@@ -1,0 +1,8 @@
+[s9gres4] wrapper start 2026-12-11T10:05:38+08:00 mode=0 ep=2 tb=8.3h lr=7.5e-5 d_lr=5e-5 gw=2.0 pw=0.05 batch=64
+[s9gres4] probe loop pid=942081 every 28800s
+[s9gres4] attempt 1 2026-12-11T10:05:38+08:00 --init_from /root/autodl-tmp/v20_224/v21_s9gres3/ckpt_last.pt
+[s9gres4] attempt 1 rc=0 2026-12-11T18:27:40+08:00
+[s9gres4] train done 2026-12-11T18:27:40+08:00, final eval start
+[s9gres4] final eval 5k ok 2026-12-11T18:32:32+08:00
+[s9gres4] final eval 10k ok 2026-12-11T18:41:38+08:00
+[s9gres4] rc=0 2026-12-11T18:41:38+08:00
