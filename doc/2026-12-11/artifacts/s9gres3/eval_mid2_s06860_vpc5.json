@@ -1,0 +1,54 @@
+{
+ "ckpt": "/root/autodl-tmp/v20_224/v21_s9gres3/snaps/mid2_s06860.pt",
+ "tag": "mid2_s06860_vpc5",
+ "split": "val",
+ "n_images": 5000,
+ "K": 32,
+ "zs_dim": 1248,
+ "recurrent": true,
+ "T": 2,
+ "cum_z_s": [
+  256,
+  256
+ ],
+ "img_size": 224,
+ "patch": 16,
+ "model_ver": "v2.1",
+ "pe_type": "rope2d",
+ "fsq_layout": "token6",
+ "rfid_protocol": "FID-InceptionV3 pool3 2048d, resize299, [0,1]->[-1,1], uint8-quantized in-memory (pytorch-fid equivalent)",
+ "vae_roundtrip": false,
+ "teacher_vae": null,
+ "per_step": {
+  "1": {
+   "step": 1,
+   "cum_z_s": 256,
+   "values": 319488,
+   "psnr": 23.473750860595704,
+   "l1_255": 11.864324102461339,
+   "rfid": 61.62930080474803,
+   "codes": 257,
+   "bits": 4103.21
+  },
+  "2": {
+   "step": 2,
+   "cum_z_s": 256,
+   "values": 319488,
+   "psnr": 23.543007345581056,
+   "l1_255": 11.738694179713727,
+   "rfid": 59.748017772476146,
+   "codes": 257,
+   "bits": 4103.21
+  }
+ },
+ "fsq_groups": 8,
+ "codes_cum": [
+  257,
+  257
+ ],
+ "bits_cum": [
+  4103.21,
+  4103.21
+ ],
+ "fsq_flat": true
+}
