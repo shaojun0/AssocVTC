@@ -1,0 +1,9 @@
+tag,gan_dose,rfid_5k,psnr_5k,l1_5k,rfid_10k,verdict
+s9gres4,old(1x),45.7279,23.6107,11.6411,39.861,start
+s9gres5a,old(1x),42.8206,23.477,11.8018,37.1146,BEST
+s9gres5b,old(1x),45.0081,23.7344,11.4709,,worse
+s9gres5c,old(1x),42.8595,23.2084,12.1587,,worse
+s9gres6a,old(1x),45.0081,23.7344,11.4709,,worse(=5b bitwise)
+s9gres7a,strong(4x),52.3492,23.0963,12.3381,,worse
+s9gres7b,strong(4x),56.3385,23.3638,12.042,,worse
+s9gres8a,"strong(4x,3.87h)",54.2062,23.024,12.4757,48.4513,worse
